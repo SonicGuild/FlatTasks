@@ -2,6 +2,8 @@
 
 **Simple task tracking built for AI.** Each task is a markdown file, kept in the repo it describes.
 
+**Documentation:** [flat-tasks.com](https://flat-tasks.com) · [Basics](https://flat-tasks.com/basics) · [Syntax](https://flat-tasks.com/syntax) · [Playground](https://flat-tasks.com/playground)
+
 FlatTasks is a directory of plain markdown files in `tasks/` that does three jobs usually split
 across a tracker, a memory service and a message bus.
 
@@ -14,7 +16,7 @@ across a tracker, a memory service and a message bus.
    and git: a lock file, atomic renames, a small state machine, and path reservations. No server,
    database, queue, plugin or MCP tool.
 
-This repo defines the format and ships the `ft` CLI (`flat-tasks` on PyPI).
+This repo defines the format, powers the documentation website at [flat-tasks.com](https://flat-tasks.com), and ships the `ft` CLI (`flat-tasks` on PyPI).
 
 | | |
 |---|---|
