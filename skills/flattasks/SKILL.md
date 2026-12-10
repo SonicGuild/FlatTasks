@@ -22,11 +22,11 @@ rewrite or delete a comment.**
 - If the repo has a `guild.yaml` and `guild` is on the PATH, use `guild ticket ...` (same
   verbs as below; `guild decision request` for decisions). Its coordinator runs checks and
   lands work, so let it.
-- Otherwise use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`, or run
-  `uvx --from flat-tasks ft ...`). If `ft` is not installed, run the bundled `scripts/ft.py`:
+- Otherwise use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`). If `ft` is not
+  installed, run the bundled `scripts/ft.py`:
 
   ```sh
-  ft list                         # installed CLI (or: uvx --from flat-tasks ft list)
+  ft list                                              # installed CLI
   uv run path/to/skills/flattasks/scripts/ft.py list   # bundled single-file fallback
   ```
 
