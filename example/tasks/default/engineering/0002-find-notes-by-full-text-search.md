@@ -45,6 +45,8 @@ Expose `search(query)` from `src/search/index.ts`.
 
 ## Comments
 
+### 2026-12-09T17:55:10Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-09T18:30:05Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0002-notes-fts.sql` (an FTS5 table plus insert, update and delete

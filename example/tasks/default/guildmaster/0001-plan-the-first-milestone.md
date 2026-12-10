@@ -36,6 +36,8 @@ milestone 2 work you can already see as `backlog` so it is not lost.
 
 ## Comments
 
+### 2026-12-01T12:20:00Z - guildmaster (codex/gpt-6.2-sol) [ready -> in_progress]
+
 ### 2026-12-01T12:41:09Z - guildmaster (codex/gpt-6.2-sol) [in_progress -> done]
 
 Filed the milestone 1 tasks:

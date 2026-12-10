@@ -116,9 +116,12 @@ Validated by the JSON Schemas in [`schema/`](schema/):
 | `tasks/<project>/project.yaml` | [`project.schema.json`](schema/project.schema.json) |
 | `tasks/config.yaml` and `guild.yaml` | [`config.schema.json`](schema/config.schema.json); `tasks/config.yaml` overrides `guild.yaml` and built-in defaults |
 
-Writers SHOULD keep keys in the order the schema lists them, so diffs stay small, and MUST
-quote timestamps (`created: '2026-12-03T19:49:58Z'`) so YAML keeps them as strings. Unknown
-keys MUST be preserved by every writer: tools add their own (`runner`, `worktree`, ...).
+Writers SHOULD keep keys in the order the schema lists them, omit empty optional lists on new
+files so tasks stay concise, and preserve existing YAML comments and formatting around untouched
+fields so a one-line edit produces a focused diff. Duplicate keys in any YAML mapping MUST be
+rejected before reading or writing. Writers MUST quote timestamps
+(`created: '2026-12-03T19:49:58Z'`) so YAML keeps them as strings, and MUST preserve unknown
+keys (`runner`, `worktree`, ...).
 
 Task fields fall into three groups:
 
@@ -242,8 +245,8 @@ step. This is what keeps many independent writers consistent.
 
 | Outcome | Allowed from | Moves to | Side effects |
 |---|---|---|---|
-| `create` | (new) | `backlog` or `ready` | Allocates the number; `attempts: 0` |
-| `start` | `ready` | `in_progress` | Claim by the coordinator; no comment |
+| `create` | (new) | `backlog` or `ready` | Allocates the number; `attempts: 0`; omits empty optional lists |
+| `start` | `ready` | `in_progress` | Claims the task and appends `[ready -> in_progress]` (optional note) |
 | `submit` | `in_progress` | first gate, else `done` | Coordinator MAY first run `checks` (5.1) |
 | `pass` | a gate | next gate, else `done` | |
 | `reject` | a gate | `ready` | `rejections += 1`, `attempts += 1`; `blocked` once `rejections > rejections_allowed` or `attempts >= max_attempts` |
@@ -252,10 +255,19 @@ step. This is what keeps many independent writers consistent.
 | `cancel` | any open status | `cancelled` | Stops any agent working on it |
 | `comment` | any | (no move) | |
 | `check` / `uncheck` | any | (no move) | Sets `criteria[n].done` by 1-based number |
-| `set` | any | (no move) | Plan fields only; logged as `set` with the new values |
-| `edit` | `backlog`, `ready` | (no move) | A person's rewrite; rejected if the file changed since they read it |
+| `set` | any | (no move) | Plan fields only; validated before saving and logged as a `set` YAML block |
+| `edit` | `backlog`, `ready` | (no move) | Opens `$EDITOR` on plan fields and Markdown body; refused if the file changed on disk while editing (draft preserved) |
 
 Every move into `done` MUST fail while any criterion is unchecked.
+
+**Human edits (`ft edit ID`).** While a task is `backlog` or `ready`, a person MAY run
+`ft edit <ID>` to edit it in `$VISUAL` / `$EDITOR`. Editable parts are the plan fields (`title`,
+`type`, `owner`, `priority`, `complexity`, `tags`, `milestone`, `depends_on`, `spec_refs`,
+`touches`, `criteria`) and the Markdown body (`## Description` and other `##` sections). Identity
+fields (`id`, `team`, `created`, `created_by`), state fields (`status`, `attempts`, `rejections`,
+`checks`, `branch`, `blocked_on`, `updated`), and existing `## Comments` entries MUST NOT be
+altered by `edit`. Under `tasks/.lock`, the writer re-reads the file and refuses to overwrite if
+any byte changed since the editor opened, leaving the user's draft file intact.
 
 Every outcome's comment SHOULD stand alone. A submit says what changed, in which paths, and how
 it was checked. A reject lists each defect with its location and what done looks like. A block
@@ -382,9 +394,18 @@ created: '2026-11-02T09:00:00Z'
 
 ## 11. Board configuration (`tasks/config.yaml`)
 
-`tasks/config.yaml` configures board-wide options (and MAY also define or override `teams`,
-`ticket_types`, `roles` and `limits`, layered on top of `guild.yaml` if one exists at the repo
-root):
+Both the CLI and validator load configuration with one shared rule:
+
+1. **Layering:** `tasks/config.yaml` overrides `guild.yaml` (when present at the repo root), which
+   overrides `--defaults` (when supplied) and built-in option defaults.
+2. **What omission inherits:** omitting `enforce_status_transitions` inherits `true`; omitting
+   `limits` keys inherits `max_attempts: 3`, `max_parallel: 3`, `max_per_role: 2`, and
+   `allow_overlapping_touches: false`. Omitting a key when overriding an earlier config layer
+   inherits that layer's value.
+3. **Empty mappings (`{}`):** an explicitly empty mapping `{}` ALWAYS means zero entries—never
+   inherit. In particular, `gates: {}` on a ticket type means **zero gates** (`submit` moves
+   `in_progress -> done`), and an explicit `gates: {review: code-reviewer}` replaces any earlier
+   `gates` mapping for that type as a whole.
 
 ```yaml
 # tasks/config.yaml

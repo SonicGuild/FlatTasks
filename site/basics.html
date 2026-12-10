@@ -102,7 +102,6 @@ status: ready
 owner: engineer
 priority: 2
 complexity: medium
-tags: []
 depends_on:
 - ENG-0001
 spec_refs:
@@ -148,10 +147,12 @@ ENG-0008  p2  Rename a note from the list</code></pre>
 
 <pre><code>ft start ENG-0008</code></pre>
 
-<p>Under the lock, the tool re-reads the file, checks it is still <code>ready</code>, and
-changes one line: <code>status: in_progress</code>. If another agent got there first, the check
-fails and this one looks for something else. The claim <em>is</em> the status; there is no
-separate lock to leak.</p>
+<p>Under the lock, the tool re-reads the file, checks it is still <code>ready</code>, sets
+<code>status: in_progress</code>, and logs <code>[ready -&gt; in_progress]</code> so the claim is
+visible in the task’s history. If another agent got there first, the check fails and this one
+looks for something else. The claim <em>is</em> the status; there is no separate lock to leak.</p>
+
+<pre><code>### 2026-12-10T09:15:04Z - engineer (claude/claude-sonnet-5-5) [ready -&gt; in_progress]</code></pre>
 </section>
 
 <section class="step">
@@ -256,8 +257,11 @@ shows each step beside the code it describes.</p>
   <dd><code>ft cancel ENG-0007 -m "..."</code> closes it and says why, so nobody proposes it
   again without knowing.</dd>
   <dt>The plan was wrong</dt>
-  <dd><code>ft set ENG-0008 priority=1 owner=frontend-engineer</code> changes plan fields. The
-  change is logged as a <code>set</code> entry like any other.</dd>
+  <dd><code>ft set ENG-0008 priority=1 owner=frontend-engineer</code> changes plan fields from the
+  command line. Before work starts (while <code>backlog</code> or <code>ready</code>), a person can
+  also run <code>ft edit ENG-0008</code> to edit plan fields and the <code>## Description</code>
+  body in <code>$EDITOR</code>; if the file changed while they were editing, <code>ft edit</code>
+  refuses to overwrite and keeps their draft path.</dd>
 </dl>
 
 <h2 id="comments">Writing comments that work</h2>

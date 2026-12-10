@@ -44,6 +44,8 @@ tags and search indexes get their own migrations.
 
 ## Comments
 
+### 2026-12-02T09:12:04Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0001-notes.sql` (the `notes` table) and `src/storage/notes.ts` with

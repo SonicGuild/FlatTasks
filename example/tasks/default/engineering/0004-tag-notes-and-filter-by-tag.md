@@ -45,6 +45,8 @@ with add, remove, list and filter. Keep it out of `src/storage/notes.ts`.
 
 ## Comments
 
+### 2026-12-09T17:22:10Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-09T17:48:20Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0003-tags.sql` and `src/tags/index.ts` with tests.

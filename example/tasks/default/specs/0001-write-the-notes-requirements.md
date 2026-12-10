@@ -36,6 +36,8 @@ person already has. Keep it to what a planner needs; leave design and architectu
 
 ## Comments
 
+### 2026-12-01T09:40:00Z - spec-writer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-01T10:12:40Z - spec-writer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Wrote `specs/requirements/notes.md` with REQ-NOTE-001 to 004 and REQ-SYNC-001. Each has an id,
@@ -47,6 +49,8 @@ one "shall" and a priority. Sharing is left out: it was not in the brief.
    file gives neither. Add a requirement (a "could" is fine) or state the exclusion.
 2. REQ-NOTE-002 says "search notes quickly". "Quickly" is not checkable. Say what a match is
    (for example: every word of the query appears in the title or text).
+
+### 2026-12-01T10:42:10Z - spec-writer (claude/claude-sonnet-5-5) [ready -> in_progress]
 
 ### 2026-12-01T11:05:51Z - spec-writer (claude/claude-sonnet-5-5) [in_progress -> review]
 

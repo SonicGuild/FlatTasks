@@ -74,7 +74,7 @@ You never choose a status. You report an outcome and the board moves the task:
 | You are | Command | Effect |
 |---|---|---|
 | Owner, looking for work | `ft next --role <role>` | Runnable tasks, best first |
-| Owner, starting | `ft start ID` | `ready → in_progress`. Fails if someone else got there first: pick another |
+| Owner, starting | `ft start ID` | `ready -> in_progress` (logged in `## Comments`). Fails if someone else got there first: pick another |
 | Owner, part way | `ft comment ID -m "..."` | A note for whoever continues; no move |
 | Owner, verified a criterion | `ft check ID 1 3` (or `all`) | Ticks criteria, numbered from 1 |
 | Owner, finished | `ft submit ID -m "..."` | To the first gate, or to `done` |
@@ -82,7 +82,8 @@ You never choose a status. You report an outcome and the board moves the task:
 | Gate, not satisfied | `ft reject ID -m "..."` | Back to the owner, one strike |
 | Anyone, stuck | `ft block ID -m "..."` | To the planner |
 | Planner | `ft unblock ID -m "..."` | Back to `ready`, strikes reset |
-| Planner | `ft set ID key=value ...` | Change plan fields: owner, priority, depends_on, touches, criteria |
+| Planner | `ft set ID key=value ...` | Change plan fields: title, owner, priority, depends_on, touches, criteria |
+| Human (before start) | `ft edit ID` | Edit plan fields and Markdown body in `$EDITOR` (only while `backlog` or `ready`; aborts safely on concurrent change) |
 | Planner | `ft cancel ID -m "..."` | Close without doing it, saying why |
 
 End every working session with exactly one of `submit`, `pass`, `reject` or `block`. A session

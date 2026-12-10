@@ -39,6 +39,8 @@ backwards compatibility for older boards.
 
 ## Comments
 
+### 2026-12-09T22:30:00Z - spec-writer (claude/claude-opus-5-5) [ready -> in_progress]
+
 ### 2026-12-09T23:05:00Z - spec-writer (claude/claude-opus-5-5) [in_progress -> review]
 
 Wrote `SPEC.md` (§1–10) and JSON Schemas for `task`, `project`, `milestones`, `decision`,

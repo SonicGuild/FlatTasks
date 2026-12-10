@@ -4,13 +4,42 @@ from __future__ import annotations
 
 import argparse
 import os
+import shlex
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
 
 from . import __version__
-from .board import CLOSED, GATES, PLAN_LOCKED, STATUSES, Board, BoardError, Doc, find_root, now, slugify
+from .board import (
+    CLOSED,
+    GATES,
+    PLAN_LOCKED,
+    STATUSES,
+    Board,
+    BoardError,
+    Doc,
+    find_root,
+    load_yaml,
+    now,
+    slugify,
+)
+
+EDITABLE_PLAN_FIELDS = (
+    "title",
+    "type",
+    "owner",
+    "priority",
+    "complexity",
+    "tags",
+    "milestone",
+    "depends_on",
+    "spec_refs",
+    "touches",
+    "criteria",
+)
 
 HELP = """ft: work a FlatTasks board (https://flat-tasks.com) from the command line.
 
@@ -27,7 +56,7 @@ Reading
   ft next [--role ROLE]                             runnable tasks, best first
 
 Working (the owner)
-  ft start ID                                       claim a ready task
+  ft start ID [-m TEXT]                             claim a ready task ([ready -> in_progress])
   ft comment ID -m TEXT                             add a note
   ft check ID 1 3 | all      ft uncheck ID 2        tick acceptance criteria
   ft submit ID -m TEXT                              finished: to the first gate, or done
@@ -37,10 +66,11 @@ Gates (reviewers)
   ft pass ID -m TEXT                                to the next gate, or done
   ft reject ID -m TEXT                              back to the owner, one strike
 
-Planning
+Planning & human edits
   ft new [PROJECT/]TEAM TITLE [--type T] [--priority N] [--complexity C] [--owner ROLE]
          [--status backlog|ready] [--depends-on IDS] [--spec-refs REFS] [--touches PATHS]
          [--milestone N] [--tags TAGS] -m TEXT      (lists are comma-separated)
+  ft edit ID [--editor CMD] [-m TEXT]               edit plan fields & body in $EDITOR (backlog/ready only)
   ft set ID key=value ...                           plan fields only; values are YAML
   ft unblock ID [--to GATE] -m TEXT
   ft cancel ID -m TEXT
@@ -69,7 +99,7 @@ def as_list(value: str | None) -> list[str]:
 
 
 def touches(doc: Doc) -> list[str]:
-    return [t.rstrip("/") for t in doc.meta.get("touches") or []]
+    return [t.rstrip("/") for t in doc.meta.get("touches") or [] if isinstance(t, str)]
 
 
 def overlap(a: Doc, b: Doc) -> bool:
@@ -86,6 +116,7 @@ stored directly in git alongside the code they describe.
 
 ## Structure
 
+- `config.yaml` — board options (for example `enforce_status_transitions: true`).
 - `default/` — the base catch-all project (`project.yaml`, `milestones.yaml`, and `<team>/NNNN-slug.md`).
   Tasks created without an explicit project land here and use short IDs (`ENG-0001`).
 - `<project>/` — optional additional projects (`backend/`, `mobile/`, `web/`, ...), each with its
@@ -100,8 +131,8 @@ so transitions and file locks stay consistent—never edit `status` by hand:
 ft list                                  # open tasks across all projects
 ft next --role engineer                  # runnable tasks, ordered by priority and milestone
 ft new engineering "Short title" -m "..."       # file in tasks/default/engineering/
-ft new web/engineering "Short title" -m "..."   # file in tasks/web/engineering/
-ft start ID && ft submit ID -m "What changed and how it was verified"
+ft edit ENG-0001                         # edit plan fields or description in $EDITOR (while backlog/ready)
+ft start ENG-0001 && ft submit ENG-0001 -m "What changed and how it was verified"
 ft validate                              # validate all files against the JSON Schemas
 ```
 """
@@ -201,15 +232,6 @@ def cmd_init(board: Board, args) -> None:
         print(f"initialized board in {default_dir}")
 
 
-def cmd_validate(board: Board, args) -> None:
-    from .validate import run_cli
-
-    target = (args.dir or board.root).resolve()
-    code = run_cli(target, args.defaults)
-    if code != 0:
-        raise SystemExit(code)
-
-
 def cmd_list(board: Board, args) -> None:
     for doc in board.all():
         if not args.all and doc.status in CLOSED:
@@ -256,7 +278,6 @@ def cmd_new(board: Board, args) -> None:
     project = project or None
     if projects:
         if project is None:
-            # Catch-all: tasks without an explicit <project>/ land in tasks/default/<team>/.
             if "default" not in projects:
                 ensure_default_project(board.tasks, (cfg.get("project") or {}).get("name") or board.root.name)
                 projects = board.projects()
@@ -276,15 +297,17 @@ def cmd_new(board: Board, args) -> None:
     board.check_owner(owner)
     board.check_milestone(project, args.milestone)
     with board.lock():
-        known = {t.id for t in board.all()}
-        if missing := [d for d in as_list(args.depends_on) if d not in known]:
-            raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
+        all_docs = board.all()
+        known = {t.id for t in all_docs}
+        deps = as_list(args.depends_on)
+        if missing := [d for d in deps if d not in known]:
+            raise BoardError(f"depends_on: unknown tasks: {', '.join(missing)}")
         folder = board.tasks / project / team if project else board.tasks / team
         number, path = board.allocate(folder, args.title)
         proj_prefix = str((projects.get(project) or {}).get("prefix") or "").strip()
         prefix = f"{proj_prefix}-" if proj_prefix else ""
         task_id = f"{prefix}{cfg['teams'][team]['prefix']}-{number:04d}"
-        meta = {
+        meta: dict = {
             "id": task_id,
             "title": args.title,
             "team": team,
@@ -293,33 +316,43 @@ def cmd_new(board: Board, args) -> None:
             "owner": owner,
             "priority": args.priority,
             "complexity": args.complexity,
-            "tags": as_list(args.tags),
-            "depends_on": as_list(args.depends_on),
-            "spec_refs": as_list(args.spec_refs),
-            "touches": as_list(args.touches),
-            "attempts": 0,
-            "created_by": args.author,
-            "created": now(),
         }
+        if tags := as_list(args.tags):
+            meta["tags"] = tags
         if args.milestone is not None:
             meta["milestone"] = args.milestone
+        meta["depends_on"] = deps
+        if spec_refs := as_list(args.spec_refs):
+            meta["spec_refs"] = spec_refs
+        if touches_list := as_list(args.touches):
+            meta["touches"] = touches_list
+        meta["attempts"] = 0
+        meta["created_by"] = args.author
+        meta["created"] = now()
+
         doc = Doc(path, meta, message(args).strip(), "")
         doc.adopt_criteria()
-        doc.write()
+        board.save_task(doc, existing=[*all_docs, doc])
     print(f"{task_id}  {path.relative_to(board.root)}")
 
 
 def cmd_start(board: Board, args) -> None:
+    note = message(args).strip()
     with board.lock():
-        doc = board.get(args.id)
-        by_id = {t.id: t for t in board.all()}
+        all_docs = board.all()
+        doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
+        if doc is None:
+            raise BoardError(f"no task {args.id}")
+        by_id = {t.id: t for t in all_docs}
         if not board.runnable(doc, by_id):
             why = doc.status if doc.status != "ready" else "waiting on " + ", ".join(
                 d for d in doc.meta.get("depends_on") or [] if by_id.get(d) is None or by_id[d].status != "done"
             )
             raise BoardError(f"cannot start {doc.id}: {why}")
+        before = doc.status
         doc.meta["status"] = "in_progress"
-        doc.write()
+        doc.log(args.author, f"{before} -> in_progress", note)
+        board.save_task(doc, existing=all_docs)
     print(f"{doc.id} in_progress")
 
 
@@ -345,14 +378,20 @@ def cmd_comment(board: Board, args) -> None:
     if not text.strip():
         raise BoardError("a comment needs a message (-m)")
     with board.lock():
-        doc = board.get(args.id)
+        all_docs = board.all()
+        doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
+        if doc is None:
+            raise BoardError(f"no task {args.id}")
         doc.log(args.author, "comment", text)
-        doc.write()
+        board.save_task(doc, existing=all_docs)
 
 
 def cmd_check(board: Board, args) -> None:
     with board.lock():
-        doc = board.get(args.id)
+        all_docs = board.all()
+        doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
+        if doc is None:
+            raise BoardError(f"no task {args.id}")
         doc.adopt_criteria()
         criteria = doc.meta.get("criteria") or []
         if not criteria:
@@ -365,7 +404,7 @@ def cmd_check(board: Board, args) -> None:
             raise BoardError(f"{doc.id} has criteria 1 to {len(criteria)}; give their numbers, or `all`")
         for i in chosen:
             criteria[i]["done"] = args.cmd == "check"
-        doc.write()
+        board.save_task(doc, existing=all_docs)
     print(f"{doc.id} " + " ".join("☑" if c["done"] else "☐" for c in criteria))
 
 
@@ -375,29 +414,100 @@ def cmd_set(board: Board, args) -> None:
         key, sep, value = pair.partition("=")
         if not sep:
             raise BoardError(f"expected key=value, got {pair!r}")
-        changes[key.strip()] = yaml.safe_load(value)
+        changes[key.strip()] = load_yaml(value, key.strip())
     locked = PLAN_LOCKED if board.cfg.get("enforce_status_transitions", True) else (PLAN_LOCKED - {"status"})
     if bad := locked & changes.keys():
-        raise BoardError(f"cannot set {', '.join(sorted(bad))}: state changes only through outcomes")
-    if "status" in changes and changes["status"] not in STATUSES:
-        raise BoardError(f"unknown status {changes['status']!r}; expected one of {', '.join(STATUSES)}")
+        with board.lock():
+            doc_where = board.rel(board.get(args.id).path)
+        first = sorted(bad)[0]
+        raise BoardError(
+            f"{doc_where}: {first}: cannot set {', '.join(sorted(bad))} directly "
+            f"(editable plan fields: {', '.join(EDITABLE_PLAN_FIELDS)})"
+        )
     with board.lock():
-        doc = board.get(args.id)
+        all_docs = board.all()
+        doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
+        if doc is None:
+            raise BoardError(f"no task {args.id}")
         if "criteria" in changes:
             doc.adopt_criteria()
-            changes["criteria"] = [{"text": c, "done": False} if isinstance(c, str) else c for c in changes["criteria"]]
-        if "owner" in changes:
-            board.check_owner(changes["owner"])
-        if "milestone" in changes:
-            board.check_milestone(board.project_of(doc), changes["milestone"])
-        if "type" in changes and changes["type"] not in board.cfg["ticket_types"]:
-            raise BoardError(f"unknown type {changes['type']!r}")
-        known = {t.id for t in board.all()}
-        if missing := [d for d in changes.get("depends_on") or [] if d not in known]:
-            raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
+            if isinstance(changes["criteria"], list):
+                changes["criteria"] = [
+                    {"text": c, "done": False} if isinstance(c, str) else c for c in changes["criteria"]
+                ]
         doc.meta.update(changes)
         doc.log(args.author, "", "", data={"set": changes})
-        doc.write()
+        board.save_task(doc, existing=all_docs)
+
+
+def cmd_edit(board: Board, args) -> None:
+    orig_doc = board.get(args.id)
+    path = orig_doc.path
+    where = board.rel(path)
+    if orig_doc.status not in {"backlog", "ready"}:
+        raise BoardError(
+            f"{where}: status: cannot edit {orig_doc.id} while status is {orig_doc.status!r} "
+            "(ft edit is only allowed while backlog or ready)"
+        )
+    raw_before = path.read_text(encoding="utf-8")
+    editor_cmd = args.editor or os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
+    cmd_parts = shlex.split(editor_cmd)
+    if not cmd_parts:
+        raise BoardError("empty editor command; set $EDITOR or pass --editor")
+
+    with tempfile.NamedTemporaryFile(mode="w", suffix=f"-{orig_doc.id}.md", encoding="utf-8", delete=False) as tmp:
+        tmp.write(raw_before)
+        tmp_path = Path(tmp.name)
+
+    preserve_draft = False
+    try:
+        proc = subprocess.run([*cmd_parts, str(tmp_path)], check=False)
+        if proc.returncode != 0:
+            raise BoardError(f"editor {editor_cmd!r} exited with status {proc.returncode}")
+        edited_raw = tmp_path.read_text(encoding="utf-8")
+        if edited_raw == raw_before:
+            print(f"{orig_doc.id} unchanged")
+            return
+
+        with board.lock():
+            if not path.is_file() or path.read_text(encoding="utf-8") != raw_before:
+                preserve_draft = True
+                raise BoardError(
+                    f"{where}: file changed on disk while you were editing it; "
+                    f"refusing to overwrite (your draft is saved at {tmp_path})"
+                )
+            edited_doc = Doc.from_text(path, edited_raw)
+            edited_doc.adopt_criteria()
+
+            changed_locked = sorted(k for k in PLAN_LOCKED if edited_doc.meta.get(k) != orig_doc.meta.get(k))
+            if changed_locked:
+                first = changed_locked[0]
+                raise BoardError(
+                    f"{where}: {first}: cannot edit identity or state field {first!r} "
+                    f"(editable plan fields: {', '.join(EDITABLE_PLAN_FIELDS)}, plus the Markdown body)"
+                )
+            if edited_doc.comments != orig_doc.comments:
+                raise BoardError(f"{where}: comments: existing comment log entries are append-only and cannot be edited")
+
+            edited_fields = [
+                k
+                for k in [*orig_doc.meta.keys(), *(k for k in edited_doc.meta if k not in orig_doc.meta)]
+                if k not in PLAN_LOCKED and edited_doc.meta.get(k) != orig_doc.meta.get(k)
+            ]
+            if edited_doc.body != orig_doc.body:
+                edited_fields.append("body")
+
+            note = message(args).strip()
+            if not note:
+                note = f"Edited {', '.join(edited_fields)}." if edited_fields else "Edited task."
+            edited_doc.log(args.author, "", note)
+
+            all_docs = [edited_doc if d.id.upper() == edited_doc.id.upper() else d for d in board.all()]
+            board.save_task(edited_doc, existing=all_docs)
+    finally:
+        if not preserve_draft:
+            tmp_path.unlink(missing_ok=True)
+    print(f"{orig_doc.id} edited")
 
 
 def cmd_decision(board: Board, args) -> None:
@@ -405,7 +515,14 @@ def cmd_decision(board: Board, args) -> None:
     if not text.strip():
         raise BoardError("a decision needs a message: what to deviate from, why, the cost, and the options")
     with board.lock():
-        tasks = [board.get(t) for t in as_list(args.blocks)]
+        all_docs = board.all()
+        by_id = {d.id.upper(): d for d in all_docs}
+        tasks: list[Doc] = []
+        for raw_tid in as_list(args.blocks):
+            found = by_id.get(raw_tid.upper())
+            if found is None:
+                raise BoardError(f"no task {raw_tid}")
+            tasks.append(found)
         number, path = board.allocate(board.root / "decisions", args.title)
         dec_id = f"DEC-{number:04d}"
         meta = {
@@ -416,7 +533,8 @@ def cmd_decision(board: Board, args) -> None:
             "blocks": [t.id for t in tasks],
             "created": now(),
         }
-        Doc(path, meta, text.strip(), "").write()
+        dec_doc = Doc(path, meta, text.strip(), "")
+        board.save_decision(dec_doc, known_task_ids=set(by_id))
         for doc in tasks:
             if doc.status in CLOSED:
                 continue
@@ -424,7 +542,7 @@ def cmd_decision(board: Board, args) -> None:
             doc.meta["status"] = "needs_human"
             doc.meta["blocked_on"] = dec_id
             doc.log(args.author, f"{before} -> needs_human", f"Waiting on human decision {dec_id}: {args.title}")
-            doc.write()
+            board.save_task(doc, existing=all_docs)
     print(f"{dec_id}  {path.relative_to(board.root)}")
 
 
@@ -432,6 +550,8 @@ def cmd_resolve(board: Board, args) -> None:
     approved = args.answer == "approve"
     note = message(args).strip() or "(no note)"
     with board.lock():
+        all_docs = board.all()
+        by_id = {d.id.upper(): d for d in all_docs}
         doc = next((d for d in board.docs(board.root / "decisions") if d.id.upper() == args.id.upper()), None)
         if doc is None:
             raise BoardError(f"no decision {args.id}")
@@ -440,10 +560,10 @@ def cmd_resolve(board: Board, args) -> None:
         before_dec = doc.meta["status"]
         doc.meta["status"] = "approved" if approved else "rejected"
         doc.log(args.author, f"{before_dec} -> {doc.meta['status']}", note)
-        doc.write()
+        board.save_decision(doc, known_task_ids=set(by_id))
         for task_id in doc.meta.get("blocks") or []:
-            task = board.get(task_id)
-            if task.meta.get("blocked_on") != doc.id or task.status != "needs_human":
+            task = by_id.get(task_id.upper())
+            if task is None or task.meta.get("blocked_on") != doc.id or task.status != "needs_human":
                 continue
             before_task = task.status
             task.meta.pop("blocked_on")
@@ -451,7 +571,7 @@ def cmd_resolve(board: Board, args) -> None:
             task.meta["attempts"] = 0
             task.meta["rejections"] = 0
             task.log(args.author, f"{before_task} -> {task.status}", f"{doc.id}: {note}")
-            task.write()
+            board.save_task(task, existing=all_docs)
     print(f"{doc.id} {doc.meta['status']}")
 
 
@@ -479,7 +599,15 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--all", action="store_true")
     sub.add_parser("show").add_argument("id")
     sub.add_parser("next").add_argument("--role")
-    sub.add_parser("start").add_argument("id")
+
+    s = sub.add_parser("start")
+    s.add_argument("id")
+    s.add_argument("-m", default="")
+
+    s = sub.add_parser("edit")
+    s.add_argument("id")
+    s.add_argument("--editor")
+    s.add_argument("-m", default="")
 
     s = sub.add_parser("new")
     s.add_argument("team")
@@ -522,12 +650,12 @@ def parser() -> argparse.ArgumentParser:
 
 COMMANDS = {
     "init": cmd_init,
-    "validate": cmd_validate,
     "list": cmd_list,
     "show": cmd_show,
     "next": cmd_next,
     "new": cmd_new,
     "start": cmd_start,
+    "edit": cmd_edit,
     "submit": cmd_outcome,
     "pass": cmd_outcome,
     "reject": cmd_outcome,
@@ -546,8 +674,13 @@ COMMANDS = {
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     start = args.root or (Path.cwd() if args.cmd == "init" else find_root(Path.cwd()))
-    board = Board(start.resolve())
+    if args.cmd == "validate":
+        from .validate import run_cli
+
+        target = (args.dir or start).resolve()
+        return run_cli(target, args.defaults)
     try:
+        board = Board(start.resolve())
         COMMANDS[args.cmd](board, args)
     except BoardError as error:
         print(f"ft: {error}", file=sys.stderr)

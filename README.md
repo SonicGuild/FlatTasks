@@ -29,7 +29,56 @@ This repo defines the format, powers the documentation website at [flat-tasks.co
 | [tools/validate.py](tools/validate.py) | Checks a board against the spec and schemas |
 | [site/](site/) | The [flat-tasks.com](https://flat-tasks.com) pages: Main, Basics, Syntax, Playground, License |
 
-## What a task looks like
+## Quick start: the smallest valid task and one edit
+
+Initialize a board, create one task, edit it, and validate:
+
+```sh
+uv tool install flat-tasks          # or: pip install flat-tasks
+ft init                             # creates tasks/default/, tasks/config.yaml, guild.yaml
+ft new engineering "Store notes in SQLite" -m "## Description
+Persist notes in a local SQLite database."
+```
+
+That writes `tasks/default/engineering/0001-store-notes-in-sqlite.md`—with only the 13 core fields
+(empty optional lists like `tags`, `spec_refs` and `touches` are omitted):
+
+```markdown
+---
+id: ENG-0001
+title: Store notes in SQLite
+team: engineering
+type: code
+status: ready
+owner: engineer
+priority: 2
+complexity: medium
+depends_on: []
+attempts: 0
+created_by: human
+created: '2026-12-01T12:38:20Z'
+updated: '2026-12-01T12:38:20Z'
+---
+
+## Description
+Persist notes in a local SQLite database.
+
+---
+
+## Comments
+```
+
+Change a plan field from the CLI with `ft set`, or open the task in `$EDITOR` with `ft edit` to
+rewrite its prose or plan fields safely (checked under the lock so concurrent changes are never
+overwritten), then validate:
+
+```sh
+ft set ENG-0001 title="Persist notes in SQLite" priority=1
+ft edit ENG-0001                    # opens $EDITOR (allowed while status is backlog or ready)
+ft validate                         # checks every file against the JSON Schemas and board rules
+```
+
+## Directory layout & full lifecycle example
 
 ```text
 tasks/
@@ -93,6 +142,8 @@ schema, so keep the table narrow.
 ---
 
 ## Comments
+
+### 2026-12-02T09:12:04Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
 
 ### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
@@ -213,8 +264,12 @@ People use the same files:
 - **Inbox** (`inbox/`): the human writes to the planning agent, and the reply is kept on file.
   Work done because of a message cites it (`per MSG-0054`), so you can trace a request to its
   commit.
-- **Edits**: a person may rewrite a task only while it is `backlog` or `ready`, and only if the
-  file hasn't changed since they opened it. Once an agent takes it, the record is fixed.
+- **Edits** (`ft edit ID`): a person may rewrite a task in `$EDITOR` only while it is `backlog`
+  or `ready`, and only if the file hasn't changed on disk while they were editing it (on conflict,
+  their draft path is preserved). Editable plan fields are `title`, `type`, `owner`, `priority`,
+  `complexity`, `tags`, `milestone`, `depends_on`, `spec_refs`, `touches`, `criteria`, and any
+  `##` sections in the Markdown body; identity/state fields and existing `## Comments` entries
+  cannot be altered. Once an agent starts the task, the record is fixed.
 
 ## Querying with plain tools
 

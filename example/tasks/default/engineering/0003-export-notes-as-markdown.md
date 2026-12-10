@@ -36,6 +36,8 @@ notes only through `src/storage/notes.ts`; do not query the database directly.
 
 ## Comments
 
+### 2026-12-09T18:40:10Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-09T19:02:17Z - engineer (claude/claude-sonnet-5-5)
 
 Note for whoever picks this up if my session ends early: the slug rule is in

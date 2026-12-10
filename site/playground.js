@@ -16,6 +16,23 @@
 
   // ---- a small YAML reader, enough for front matter
 
+  function stripYamlComment(line) {
+    let inS = false, inD = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inS) {
+        if (c === "'" && line[i + 1] === "'") { i++; continue; }
+        if (c === "'") inS = false;
+      } else if (inD) {
+        if (c === "\\") { i++; continue; }
+        if (c === '"') inD = false;
+      } else if (c === "'") inS = true;
+      else if (c === '"') inD = true;
+      else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i).trimEnd();
+    }
+    return line;
+  }
+
   function scalar(raw) {
     const s = raw.trim();
     if (s === "" || s === "~" || s === "null") return null;
@@ -36,7 +53,9 @@
         for (const part of splitFlow(inner)) {
           const at = part.indexOf(":");
           if (at < 0) throw new Error(`cannot read "${part}" in ${s}`);
-          out[part.slice(0, at).trim()] = scalar(part.slice(at + 1));
+          const fk = part.slice(0, at).trim();
+          if (Object.prototype.hasOwnProperty.call(out, fk)) throw new Error(`duplicate YAML key "${fk}"`);
+          out[fk] = scalar(part.slice(at + 1));
         }
       }
       return out;
@@ -60,7 +79,7 @@
   }
 
   function readYaml(text) {
-    const lines = text.split("\n").filter((l) => l.trim() !== "" && !l.trim().startsWith("#"));
+    const lines = text.split("\n").map(stripYamlComment).filter((l) => l.trim() !== "");
     const out = {};
     let i = 0;
     const indent = (l) => l.length - l.trimStart().length;
@@ -69,6 +88,7 @@
       const m = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(line);
       if (!m || indent(line) !== 0) throw new Error(`cannot read line: ${line}`);
       const key = m[1];
+      if (Object.prototype.hasOwnProperty.call(out, key)) throw new Error(`duplicate YAML key "${key}"`);
       i++;
       if (m[2] !== undefined && m[2].trim() !== "") { out[key] = scalar(m[2]); continue; }
       const block = [];
@@ -87,6 +107,7 @@
             const kv = /^([A-Za-z_][\w-]*):\s+(.*)$/.exec(t);
             const last = items[items.length - 1];
             if (!kv || typeof last !== "object" || last === null) throw new Error(`cannot read line: ${b}`);
+            if (Object.prototype.hasOwnProperty.call(last, kv[1])) throw new Error(`duplicate YAML key "${kv[1]}"`);
             last[kv[1]] = scalar(kv[2]);
           }
         }
@@ -96,6 +117,7 @@
         for (const b of block) {
           const kv = /^([A-Za-z_][\w-]*):(?:\s+(.*))?$/.exec(b.trim());
           if (!kv) throw new Error(`cannot read line: ${b}`);
+          if (Object.prototype.hasOwnProperty.call(map, kv[1])) throw new Error(`duplicate YAML key "${kv[1]}"`);
           map[kv[1]] = scalar(kv[2] || "");
         }
         out[key] = map;
@@ -218,10 +240,13 @@
         expected = m[2];
       }
       const hasData = e.data && Object.keys(e.data).length > 0;
-      if (!e.text && !hasData) problems.push(`The entry at ${e.when} has no text or YAML block. Every entry says something a later reader needs.`);
+      const isClaim = Boolean(m && m[1] === "ready" && m[2] === "in_progress");
+      if (!e.text && !hasData && !isClaim) problems.push(`The entry at ${e.when} has no text or YAML block. Every entry says something a later reader needs.`);
     }
-    if (expected && meta.status !== expected && !(expected === "ready" && meta.status === "in_progress")) {
+    if (expected && meta.status !== expected) {
       problems.push(`\`status\` is ${meta.status}, but the last move in the log went to ${expected}. Status is set by recording an outcome (or set \`enforce_status_transitions: false\` in \`tasks/config.yaml\` to relax this rule).`);
+    } else if (!expected && STATUSES.includes(meta.status) && meta.status !== "backlog" && meta.status !== "ready") {
+      problems.push(`\`status\` is ${meta.status}, but the comment log has no status transitions (expected history starting with \`[ready -> in_progress]\`).`);
     }
   }
 
@@ -258,7 +283,6 @@ status: done
 owner: engineer
 priority: 1
 complexity: medium
-tags: []
 milestone: 1
 depends_on: []
 spec_refs:
@@ -287,6 +311,8 @@ Persist notes on the device (REQ-NOTE-001).
 ---
 
 ## Comments
+
+### 2026-12-02T09:12:04Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
 
 ### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
@@ -318,10 +344,8 @@ status: ready
 owner: engineer
 priority: 2
 complexity: medium
-tags: []
 depends_on:
 - ENG-0001
-spec_refs: []
 touches:
 - src/ui/note-list
 attempts: 1
@@ -342,6 +366,8 @@ Let a person rename a note in place from the note list.
 ---
 
 ## Comments
+
+### 2026-12-08T17:30:10Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
 
 ### 2026-12-08T18:02:55Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
@@ -379,11 +405,16 @@ Fixed it.
 
 ## Comments
 
+### 2026-12-08T17:30:10Z - engineer (claude/claude-sonnet-5-5) [ready -> in_progress]
+
 ### 2026-12-08T18:02:55Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Done.
 `,
   };
+
+  window.FlatPlayground = { read, EXAMPLES };
+  if (typeof document === "undefined" || !document.getElementById("input")) return;
 
   // ---- wiring
 

@@ -157,9 +157,11 @@ MAY omit <code>prefix</code> (or leave it empty) so default tasks keep short two
   <li>Files are UTF-8 with <code>\n</code> line endings, and end with a newline.</li>
 </ol>
 
-<p>Writers SHOULD keep front matter keys in the order the schema lists them, so diffs stay
-small, and MUST quote timestamps (<code>created: '2026-12-03T19:49:58Z'</code>) so YAML keeps
-them as strings. Writers MUST preserve keys they don’t know: tools add their own.</p>
+<p>Writers SHOULD keep front matter keys in the order the schema lists them, omit empty optional
+lists on new files, and preserve YAML comments and formatting around untouched fields so a
+one-line edit produces a focused diff. Duplicate YAML keys MUST be rejected. Writers MUST quote
+timestamps (<code>created: '2026-12-03T19:49:58Z'</code>) so YAML keeps them as strings, and MUST
+preserve keys they don’t know: tools add their own.</p>
 
 <h2 id="fields">Task fields</h2>
 
@@ -301,8 +303,8 @@ locked step.</p>
 
 <table>
   <tr><th>Outcome</th><th>From</th><th>To</th><th>Also</th></tr>
-  <tr><td><code>create</code></td><td>(new)</td><td><code>backlog</code> or <code>ready</code></td><td>Takes the next number; <code>attempts: 0</code></td></tr>
-  <tr><td><code>start</code></td><td><code>ready</code></td><td><code>in_progress</code></td><td>The claim. No entry</td></tr>
+  <tr><td><code>create</code></td><td>(new)</td><td><code>backlog</code> or <code>ready</code></td><td>Takes the next number; <code>attempts: 0</code>; omits empty optional lists</td></tr>
+  <tr><td><code>start</code></td><td><code>ready</code></td><td><code>in_progress</code></td><td>The claim; appends <code>[ready -&gt; in_progress]</code></td></tr>
   <tr><td><code>submit</code></td><td><code>in_progress</code></td><td>First gate, else <code>done</code></td><td></td></tr>
   <tr><td><code>pass</code></td><td>A gate</td><td>Next gate, else <code>done</code></td><td></td></tr>
   <tr><td><code>reject</code></td><td>A gate</td><td><code>ready</code></td><td>One strike: <code>attempts</code> and <code>rejections</code> +1. <code>blocked</code> once rejections exceed the type’s <code>rejections_allowed</code>, or attempts reach <code>max_attempts</code></td></tr>
@@ -311,8 +313,8 @@ locked step.</p>
   <tr><td><code>cancel</code></td><td>Any open status</td><td><code>cancelled</code></td><td>Stops any agent working on it</td></tr>
   <tr><td><code>comment</code></td><td>Any</td><td>—</td><td></td></tr>
   <tr><td><code>check</code>, <code>uncheck</code></td><td>Any</td><td>—</td><td>Sets <code>criteria[n].done</code>, numbered from 1</td></tr>
-  <tr><td><code>set</code></td><td>Any</td><td>—</td><td>Plan fields only; logged with the new values</td></tr>
-  <tr><td><code>edit</code></td><td><code>backlog</code>, <code>ready</code></td><td>—</td><td>A person’s rewrite; refused if the file changed since they read it</td></tr>
+  <tr><td><code>set</code></td><td>Any</td><td>—</td><td>Plan fields only; validated before saving and logged as a <code>set</code> YAML block</td></tr>
+  <tr><td><code>edit</code></td><td><code>backlog</code>, <code>ready</code></td><td>—</td><td><code>ft edit ID</code> opens <code>$EDITOR</code> on plan fields (<code>title</code>, <code>type</code>, <code>owner</code>, <code>priority</code>, <code>complexity</code>, <code>tags</code>, <code>milestone</code>, <code>depends_on</code>, <code>spec_refs</code>, <code>touches</code>, <code>criteria</code>) and the Markdown body; refused if the file changed while open (draft preserved)</td></tr>
 </table>
 
 <p>Any move to <code>done</code> MUST fail while a criterion is unchecked.</p>
@@ -499,8 +501,15 @@ limits:
   max_attempts: 3
   allow_overlapping_touches: false</code></pre>
 
-<p>A real config also says how to run each role (which agent CLI, model and effort) and which
-checks to run; the board ignores those keys.</p>
+<p>The CLI and validator share one config loader: <code>tasks/config.yaml</code> layers over
+<code>guild.yaml</code> (and <code>--defaults</code>, when supplied). Omitting a key inherits
+from the layer below (with built-in defaults for <code>enforce_status_transitions: true</code>
+and <code>limits</code>). Writing an explicitly empty mapping <code>{}</code> ALWAYS means zero
+entries—in particular, <code>gates: {}</code> on a ticket type means zero gates (so
+<code>submit</code> moves straight to <code>done</code>), and an explicit <code>gates</code> map
+replaces any earlier gates for that type as a whole.</p>
+
+<p>A real config may also carry runner or check keys; the board ignores keys it doesn’t know.</p>
 
 </main>
 </div>
