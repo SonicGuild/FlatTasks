@@ -108,13 +108,20 @@ whether it is finished, with no other system, API, or hidden state to consult.</
 
 <h2 id="example">What it looks like</h2>
 
-<p>A board is a folder, <code>tasks/</code>. A repo that builds several things gives each its own
-project folder, and inside each project there is one folder per team and one numbered file per
-task:</p>
+<p>A board is a folder, <code>tasks/</code>, with a <code>README.md</code> explaining the board
+and one folder per project. Every repo starts with <code>tasks/default/</code> as its catch-all
+base project, and adds sibling projects (<code>backend/</code>, <code>mobile/</code>,
+<code>web/</code>) whenever it grows—without ever moving files or changing folder depth:</p>
 
 <pre><code>tasks/
+├── README.md                         explains that this repo uses FlatTasks
+├── default/                          base catch-all project (short ids: ENG-0001)
+│   ├── project.yaml
+│   ├── milestones.yaml
+│   └── specs/
+│       └── 0001-write-the-notes-requirements.md
 ├── backend/
-│   ├── project.yaml                  name, id prefix, lead, where the code lives
+│   ├── project.yaml                  name, id prefix (BE), lead, where the code lives
 │   ├── milestones.yaml               what ships, in order
 │   ├── engineering/
 │   │   ├── 0001-store-notes-in-sqlite.md
@@ -163,8 +170,9 @@ each ship on their own schedule:</p>
 - {id: 1, name: Read and edit, goal: "A person can open, edit and save their notes in the browser"}
 - {id: 2, name: Sharing, goal: "A note can be shared read-only by link and opened without an account"}</code></pre>
 
-<p>A repo that builds just one thing can skip the project level and put the team folders straight
-into <code>tasks/</code>.</p>
+<p>Tasks filed without naming a project land in <code>tasks/default/</code> and keep short ids like
+<code>SPEC-0001</code> or <code>ENG-0001</code>, so a single-project repo uses the exact same layout
+as a monorepo.</p>
 
 <p>And a task, after it has been built, checked, reviewed and accepted:</p>
 

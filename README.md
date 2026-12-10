@@ -21,7 +21,7 @@ the multi-agent coordinator built on top of it.
 
 | | |
 |---|---|
-| [SPEC.md](SPEC.md) | The exact format: single- and multi-project layouts, file anatomy, lifecycle, outcomes, locking, commits |
+| [SPEC.md](SPEC.md) | The exact format: layout (`tasks/<project>/<team>/`), file anatomy, lifecycle, outcomes, locking, commits |
 | [flattasks/](flattasks/) | The `flat-tasks` Python package (`ft` CLI + schema validator, published to PyPI) |
 | [schema/](schema/) | JSON Schemas for task, project, decision, message, milestone and config files |
 | [skills/flattasks/](skills/flattasks/SKILL.md) | An agent skill for working a board, with `ft.py`, a one-file CLI that applies outcomes under the lock |
@@ -34,20 +34,26 @@ the multi-agent coordinator built on top of it.
 
 ```text
 tasks/
-├── milestones.yaml
-├── engineering/
-│   ├── 0001-store-notes-in-sqlite.md
-│   └── 0002-find-notes-by-full-text-search.md
-└── specs/
-    └── 0001-write-the-notes-requirements.md
+├── README.md                         # explains that this repo uses FlatTasks
+├── default/                          # base catch-all project (short ids: ENG-0001)
+│   ├── project.yaml
+│   ├── milestones.yaml
+│   ├── engineering/
+│   │   ├── 0001-store-notes-in-sqlite.md
+│   │   └── 0002-find-notes-by-full-text-search.md
+│   └── specs/
+│       └── 0001-write-the-notes-requirements.md
+└── web/                              # optional additional projects (WEB-ENG-0001)
+    ├── project.yaml
+    ├── milestones.yaml
+    └── engineering/
 decisions/0001-use-s3-compatible-storage-instead-of-webdav-for-sync.md
 inbox/0001-what-is-holding-up-sync-plain-language-please.md
 ```
 
-(In a repo with several projects—such as `backend/`, `mobile/` and `web/`—each gets its own
-folder under `tasks/` with a `project.yaml` and `milestones.yaml`; see [SPEC.md §1 & §10](SPEC.md#1-layout)
-and [`tasks/issues/`](tasks/issues/project.yaml) in this repo. Older repos using `todo/` continue
-to work unchanged.)
+Every repo starts with `tasks/default/` (including its own `project.yaml` and `milestones.yaml`),
+so adding `backend/`, `mobile/` or `web/` later never changes folder depth; see
+[SPEC.md §1 & §10](SPEC.md#1-layout) and [`tasks/`](tasks/README.md) in this repo.
 
 One file per task: YAML front matter for the fields machines act on, a markdown body for the
 humans and agents, then an append-only log of everything that happened to it.
@@ -108,7 +114,7 @@ Matches the criteria. Fixed one nit myself: `list()` sorted by `created`, not `u
 Created two notes in a fresh folder, restarted, both listed newest first.
 ```
 
-The full file is [example/tasks/engineering/0001-store-notes-in-sqlite.md](example/tasks/engineering/0001-store-notes-in-sqlite.md).
+The full file is [example/tasks/default/engineering/0001-store-notes-in-sqlite.md](example/tasks/default/engineering/0001-store-notes-in-sqlite.md).
 
 ## 1. Tasks as evidence
 
@@ -117,7 +123,7 @@ commit message that stops working when the tracker changes. Here the task file a
 change land **in the same commit, on the same branch**, so they cannot drift apart:
 
 ```sh
-git log --oneline -- tasks/engineering/0001-*.md   # every state the task passed through
+git log --oneline -- tasks/default/engineering/0001-*.md   # every state the task passed through
 git log --grep ENG-0001                            # every commit made for it
 git show <commit>                                  # the code and the task change, side by side
 git blame src/storage/notes.ts                     # a line -> its commit -> its task id -> why
@@ -145,7 +151,7 @@ constraint rather than something to patch with a memory service:
 - **Comments are written for a reader who has only the task and the repo.** A submit says
   what changed, where, and how it was checked. A block says what stops the work and what was
   tried. This one rule is what makes cold starts work. (See the
-  [mid-run note in ENG-0003](example/tasks/engineering/0003-export-notes-as-markdown.md).)
+  [mid-run note in ENG-0003](example/tasks/default/engineering/0003-export-notes-as-markdown.md).)
 - **Everything is readable with tools agents already have:** `cat`, `grep`, `git`. No
   plugin or API to learn, and an agent can't fail to load the context because the server is
   down.
@@ -210,11 +216,11 @@ People use the same files:
 The board is the database and `grep` is the query language:
 
 ```sh
-grep -h '^status:' tasks/*/*.md | sort | uniq -c            # the board at a glance
-grep -l '^status: ready' tasks/*/*.md                        # candidates to run
-grep -l '^owner: code-reviewer' tasks/*/*.md                 # one role's queue
-grep -l '^status: needs_human' tasks/*/*.md                  # waiting on you
-grep -E '^### .* \(.* → .*\)$' tasks/*/*.md                  # every status change, everywhere
+grep -h '^status:' tasks/*/*/*.md | sort | uniq -c          # the board at a glance
+grep -l '^status: ready' tasks/*/*/*.md                      # candidates to run
+grep -l '^owner: code-reviewer' tasks/*/*/*.md               # one role's queue
+grep -l '^status: needs_human' tasks/*/*/*.md                # waiting on you
+grep -E '^### .* \(.* → .*\)$' tasks/*/*/*.md                # every status change, everywhere
 git log --since=yesterday --stat -- tasks/                   # what moved since yesterday
 ```
 
@@ -224,8 +230,8 @@ Install the `ft` CLI from PyPI (`pip install flat-tasks` or `uv tool install fla
 
 ```sh
 uv tool install flat-tasks       # or: pip install flat-tasks
-ft init                          # scaffold tasks/, guild.yaml and .gitignore
-ft init --project Web --prefix WEB  # or scaffold a multi-project board
+ft init                          # scaffold tasks/README.md, tasks/default/, guild.yaml and .gitignore
+ft init --project Web --prefix WEB  # optional: add sibling project tasks/web/
 ft next --role engineer          # list runnable tasks
 ft validate                      # validate every task, project and schema rule
 ```

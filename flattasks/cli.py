@@ -18,7 +18,7 @@ Every change is an outcome applied under the board lock, with the next status wo
 from the task's type, as the specification describes.
 
 Setup & verification
-  ft init [--project NAME --prefix PFX]             scaffold tasks/, guild.yaml and .gitignore
+  ft init [--project NAME --prefix PFX]             scaffold tasks/README.md, tasks/default/, guild.yaml
   ft validate [DIR] [--defaults FILE]               validate board against JSON Schemas and rules
 
 Reading
@@ -49,8 +49,9 @@ People
   ft decision TITLE --blocks IDS -m TEXT            ask a person; the tasks wait in needs_human
   ft resolve DEC-NNNN approve|reject -m TEXT        a person's answer
 
-On a board with projects (tasks/<project>/project.yaml), write the team as web/engineering;
-ids carry the project prefix (WEB-ENG-0001). Older repos keep the board in todo/; it still works.
+On a board with projects (tasks/<project>/project.yaml), omitting <project>/ files into
+tasks/default/<team>/ (short ids like ENG-0001); writing web/engineering files into
+tasks/web/engineering/ with the project prefix (WEB-ENG-0001). Older flat todo/ boards still work.
 
 Options: --root DIR (default: nearest folder above with tasks/, todo/ or guild.yaml),
 --as AUTHOR (default: $FT_AUTHOR, else "human"). Use "role (runner/model)" for an agent.
@@ -78,15 +79,66 @@ def overlap(a: Doc, b: Doc) -> bool:
     return any("*" in (x, y) or x == y or x.startswith(y + "/") or y.startswith(x + "/") for x in ta for y in tb)
 
 
+TASKS_README = """# Tasks
+
+This repository tracks work with [FlatTasks](https://flat-tasks.com): plain markdown task files
+stored directly in git alongside the code they describe.
+
+## Structure
+
+- `default/` — the base catch-all project (`project.yaml`, `milestones.yaml`, and `<team>/NNNN-slug.md`).
+  Tasks created without an explicit project land here and use short IDs (`ENG-0001`).
+- `<project>/` — optional additional projects (`backend/`, `mobile/`, `web/`, ...), each with its
+  own `project.yaml` (`prefix`), `milestones.yaml`, and `<team>/` folders (`WEB-ENG-0001`).
+
+## Working with tasks
+
+Change task state through the `ft` CLI (`uv tool install flat-tasks` or `pip install flat-tasks`)
+so transitions and file locks stay consistent—never edit `status` by hand:
+
+```sh
+ft list                                  # open tasks across all projects
+ft next --role engineer                  # runnable tasks, ordered by priority and milestone
+ft new engineering "Short title" -m "..."       # file in tasks/default/engineering/
+ft new web/engineering "Short title" -m "..."   # file in tasks/web/engineering/
+ft start ID && ft submit ID -m "What changed and how it was verified"
+ft validate                              # validate all files against the JSON Schemas
+```
+"""
+
+
+def ensure_default_project(tasks_dir: Path, repo_name: str) -> Path:
+    default_dir = tasks_dir / "default"
+    default_dir.mkdir(parents=True, exist_ok=True)
+    proj_yaml = default_dir / "project.yaml"
+    if not proj_yaml.exists():
+        pmeta = {
+            "name": repo_name,
+            "description": "Default catch-all project for repository tasks.",
+            "status": "active",
+            "lead": "guildmaster",
+            "created": now(),
+        }
+        proj_yaml.write_text(yaml.safe_dump(pmeta, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    ms_yaml = default_dir / "milestones.yaml"
+    if not ms_yaml.exists():
+        ms_yaml.write_text('- {id: 1, name: First release, goal: "Define the milestone goal"}\n', encoding="utf-8")
+    return default_dir
+
+
 def cmd_init(board: Board, args) -> None:
     root = board.root
     root.mkdir(parents=True, exist_ok=True)
     tasks_dir = root / "tasks"
     tasks_dir.mkdir(exist_ok=True)
+    name = args.name or root.name
+
+    readme_path = tasks_dir / "README.md"
+    if not readme_path.exists():
+        readme_path.write_text(TASKS_README, encoding="utf-8")
 
     cfg_path = root / "guild.yaml"
     if not cfg_path.exists():
-        name = args.name or root.name
         cfg = {
             "project": {"name": name, "slug": slugify(name)},
             "teams": {
@@ -114,13 +166,14 @@ def cmd_init(board: Board, args) -> None:
         prefix = gitignore.read_text(encoding="utf-8").rstrip("\n") + "\n" if gitignore.exists() and existing_lines else ""
         gitignore.write_text(prefix + "\n".join(needed) + "\n", encoding="utf-8")
 
-    if args.project:
+    default_dir = ensure_default_project(tasks_dir, name)
+    (default_dir / "engineering").mkdir(exist_ok=True)
+
+    if args.project and slugify(args.project) != "default":
         proj_slug = slugify(args.project)
         proj_dir = tasks_dir / proj_slug
         proj_dir.mkdir(parents=True, exist_ok=True)
-        pfx = (args.prefix or re.sub_prefix(proj_slug)) if hasattr(args, "_never") else (
-            args.prefix or "".join(c for c in proj_slug.upper() if c.isalnum())[:6] or "PROJ"
-        )
+        pfx = args.prefix or "".join(c for c in proj_slug.upper() if c.isalnum())[:6] or "PROJ"
         proj_yaml = proj_dir / "project.yaml"
         if not proj_yaml.exists():
             pmeta = {
@@ -137,11 +190,7 @@ def cmd_init(board: Board, args) -> None:
         (proj_dir / "engineering").mkdir(exist_ok=True)
         print(f"initialized project {proj_slug} ({pfx.upper()}) in {proj_dir}")
     else:
-        ms_yaml = tasks_dir / "milestones.yaml"
-        if not ms_yaml.exists():
-            ms_yaml.write_text('- {id: 1, name: First release, goal: "Define the milestone goal"}\n', encoding="utf-8")
-        (tasks_dir / "engineering").mkdir(exist_ok=True)
-        print(f"initialized board in {tasks_dir}")
+        print(f"initialized board in {default_dir}")
 
 
 def cmd_validate(board: Board, args) -> None:
@@ -197,13 +246,17 @@ def cmd_new(board: Board, args) -> None:
     projects = board.projects()
     project, _, team = args.team.rpartition("/")
     project = project or None
-    if projects and project not in projects:
-        raise BoardError(
-            f"this board has projects; write the team as <project>/<team> "
-            f"(projects: {', '.join(projects)})"
-        )
-    if project and not projects:
-        raise BoardError(f"this board has no projects; write just the team, e.g. {team}")
+    if projects:
+        if project is None:
+            # Catch-all: tasks without an explicit <project>/ land in tasks/default/<team>/.
+            if "default" not in projects:
+                ensure_default_project(board.tasks, (cfg.get("project") or {}).get("name") or board.root.name)
+                projects = board.projects()
+            project = "default"
+        elif project not in projects:
+            raise BoardError(f"unknown project {project!r}; known: {', '.join(projects)}")
+    elif project:
+        raise BoardError(f"this legacy board has no projects; write just the team, e.g. {team}")
     if team not in cfg["teams"]:
         raise BoardError(f"unknown team {team!r}; known: {', '.join(cfg['teams'])}")
     allowed = (projects.get(project) or {}).get("teams")
@@ -220,7 +273,8 @@ def cmd_new(board: Board, args) -> None:
             raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
         folder = board.tasks / project / team if project else board.tasks / team
         number, path = board.allocate(folder, args.title)
-        prefix = f"{projects[project]['prefix']}-" if project else ""
+        proj_prefix = str((projects.get(project) or {}).get("prefix") or "").strip()
+        prefix = f"{proj_prefix}-" if proj_prefix else ""
         task_id = f"{prefix}{cfg['teams'][team]['prefix']}-{number:04d}"
         meta = {
             "id": task_id,

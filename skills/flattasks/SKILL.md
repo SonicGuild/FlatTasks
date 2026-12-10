@@ -1,15 +1,16 @@
 ---
 name: flattasks
-description: Read, pick up, work, review and file tasks on a FlatTasks board, the markdown task files in tasks/[<project>/]<team>/NNNN-slug.md (or todo/ in older repos, plus decisions/ and inbox/) kept in the repo. Use whenever a repo has a tasks/ or todo/ folder of numbered task files, or when asked to plan work, take a task, submit, review, reject, block, or ask a human for a decision.
+description: Read, pick up, work, review and file tasks on a FlatTasks board, the markdown task files in tasks/<project>/<team>/NNNN-slug.md (starting with tasks/default/<team>/, plus decisions/ and inbox/) kept in the repo. Use whenever a repo has a tasks/ or todo/ folder of numbered task files, or when asked to plan work, take a task, submit, review, reject, block, or ask a human for a decision.
 ---
 
 # FlatTasks
 
-The board is a folder of markdown files in the repo: `tasks/<team>/NNNN-slug.md` (or
-`tasks/<project>/<team>/NNNN-slug.md` when a repo has projects with `project.yaml`, and `todo/` in
-older repos), one task per file. It is the only channel between you, the other agents and the
-people on this project. Anything the next reader needs goes in a task comment or in the repo. Your
-session will end and you will remember nothing, so write as if you are leaving notes for a stranger.
+The board is a folder of markdown files in the repo: `tasks/<project>/<team>/NNNN-slug.md`
+(starting with `tasks/default/<team>/` as the catch-all base project, plus optional sibling
+projects like `tasks/web/`, and `todo/` in older repos), one task per file. It is the only channel
+between you, the other agents and the people on this project. Anything the next reader needs goes
+in a task comment or in the repo. Your session will end and you will remember nothing, so write as
+if you are leaving notes for a stranger.
 
 Spec: https://flat-tasks.com/syntax. This skill is the working summary.
 
@@ -133,9 +134,11 @@ EOF
 ```
 
 A good task is one agent session of work, names the requirement it serves, and says how to tell
-it is done. On a multi-project board (`tasks/<project>/project.yaml`), read `project.yaml` first
-and pass `<project>/<team>` to `ft new` (for example `ft new web/engineering "..."`); ids carry
-the project prefix (`WEB-ENG-0001`). `--touches` should cover the whole change and be as narrow as
+it is done. Every project folder (`tasks/default/`, `tasks/web/`, ...) has a `project.yaml` and
+`milestones.yaml`—read `project.yaml` first. Omitting `<project>/` in `ft new engineering "..."`
+files into `tasks/default/engineering/` (short ids like `ENG-0001`); passing `<project>/<team>`
+(for example `ft new web/engineering "..."`) files into that project with its prefix
+(`WEB-ENG-0001`). `--touches` should cover the whole change and be as narrow as
 is honest: tasks whose paths overlap don't run at the same time, and a task with no `touches`
 runs alone. `--depends-on` only real prerequisites, never mere file overlap. Use `--status backlog`
 for work that should wait. Give follow-ups the same `--milestone` as the task that raised them.
@@ -161,7 +164,7 @@ Messages from the person to the planner arrive in `inbox/`. When you act on one,
 ```sh
 ft list                                         # open tasks: id, status, who acts, title, criteria
 ft list --owner code-reviewer                   # one role's queue, gates included
-grep -l '^status: needs_human' tasks/*/*.md      # waiting on a person
-grep -E '^### .* \(.* → .*\)$' tasks/*/*.md      # every status change on the board
-git log --oneline -- tasks/engineering/0007-*.md # one task's history beside its code
+grep -l '^status: needs_human' tasks/*/*/*.md      # waiting on a person
+grep -E '^### .* \(.* → .*\)$' tasks/*/*/*.md      # every status change on the board
+git log --oneline -- tasks/default/engineering/0007-*.md # one task's history beside its code
 ```

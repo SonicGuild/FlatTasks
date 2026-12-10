@@ -1,0 +1,18 @@
+name: FlatTasks
+description: Default catch-all project for internal maintenance and general repository work.
+status: active
+lead: guildmaster
+paths:
+- flattasks
+- site
+- skills
+- tools
+- schema
+- SPEC.md
+- README.md
+teams:
+- schema
+- tooling
+- docs
+- guildmaster
+created: '2026-12-09T21:00:00Z'

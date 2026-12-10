@@ -1,0 +1,16 @@
+name: Acme Notes
+description: Local-first notes application. Default catch-all project for shared and general repository tasks.
+status: active
+lead: guildmaster
+paths:
+- src
+- specs
+- tests
+teams:
+- guildmaster
+- specs
+- engineering
+- qa
+specs:
+- specs/requirements/notes.md
+created: '2026-12-01T09:00:00Z'

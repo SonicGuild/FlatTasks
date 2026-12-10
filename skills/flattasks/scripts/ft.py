@@ -206,15 +206,15 @@ class Board:
     # -- projects: tasks/<project>/project.yaml, with its own milestones.yaml and team folders
 
     def projects(self) -> dict[str, dict]:
-        """Folder name -> project.yaml, or {} on a one-project board."""
+        """Folder name -> project.yaml, or {} on a legacy flat board."""
         if not self.tasks.is_dir():
             return {}
         found = {}
         for folder in sorted(p for p in self.tasks.iterdir() if p.is_dir()):
             if (folder / "project.yaml").is_file():
                 meta = yaml.safe_load((folder / "project.yaml").read_text()) or {}
-                if not str(meta.get("prefix", "")).strip():
-                    raise BoardError(f"{folder / 'project.yaml'}: needs a prefix")
+                if folder.name != "default" and not str(meta.get("prefix", "")).strip():
+                    raise BoardError(f"{folder / 'project.yaml'}: non-default project needs a prefix")
                 found[folder.name] = meta
         return found
 
@@ -400,17 +400,38 @@ def cmd_next(board: Board, args) -> None:
             print(f"{doc.id:<14} {doc.status:<6} {doc.meta['title']}")
 
 
+def ensure_default_project(tasks_dir: Path, repo_name: str) -> Path:
+    default_dir = tasks_dir / "default"
+    default_dir.mkdir(parents=True, exist_ok=True)
+    proj_yaml = default_dir / "project.yaml"
+    if not proj_yaml.exists():
+        pmeta = {
+            "name": repo_name,
+            "description": "Default catch-all project for repository tasks.",
+            "status": "active",
+            "lead": "guildmaster",
+            "created": now(),
+        }
+        proj_yaml.write_text(yaml.safe_dump(pmeta, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return default_dir
+
+
 def cmd_new(board: Board, args) -> None:
     cfg = board.cfg
     projects = board.projects()
-    # On a board with projects the team is written project/team, e.g. web/engineering.
+    # Omitting <project>/ files into tasks/default/<team>/; web/engineering targets tasks/web/engineering/.
     project, _, team = args.team.rpartition("/")
     project = project or None
-    if projects and project not in projects:
-        raise BoardError(f"this board has projects; write the team as <project>/<team> "
-                         f"(projects: {', '.join(projects)})")
-    if project and not projects:
-        raise BoardError(f"this board has no projects; write just the team, e.g. {team}")
+    if projects:
+        if project is None:
+            if "default" not in projects:
+                ensure_default_project(board.tasks, (cfg.get("project") or {}).get("name") or board.root.name)
+                projects = board.projects()
+            project = "default"
+        elif project not in projects:
+            raise BoardError(f"unknown project {project!r}; known: {', '.join(projects)}")
+    elif project:
+        raise BoardError(f"this legacy board has no projects; write just the team, e.g. {team}")
     if team not in cfg["teams"]:
         raise BoardError(f"unknown team {team!r}; known: {', '.join(cfg['teams'])}")
     allowed = (projects.get(project) or {}).get("teams")
@@ -427,7 +448,8 @@ def cmd_new(board: Board, args) -> None:
             raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
         folder = board.tasks / project / team if project else board.tasks / team
         number, path = board.allocate(folder, args.title)
-        prefix = f"{projects[project]['prefix']}-" if project else ""
+        proj_prefix = str((projects.get(project) or {}).get("prefix") or "").strip()
+        prefix = f"{proj_prefix}-" if proj_prefix else ""
         task_id = f"{prefix}{cfg['teams'][team]['prefix']}-{number:04d}"
         meta = {"id": task_id, "title": args.title, "team": team, "type": args.type, "status": args.status,
                 "owner": owner, "priority": args.priority, "complexity": args.complexity,

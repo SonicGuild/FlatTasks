@@ -63,47 +63,41 @@ page has a bug.</p>
 
 <h2 id="layout">Layout</h2>
 
-<p>A board is the <code>tasks/</code> folder. It takes one of two shapes.</p>
-
-<h3>One project</h3>
-
-<p>The repo builds one thing, so the team folders sit directly in <code>tasks/</code>:</p>
-
-<pre><code>&lt;repo&gt;/
-├── guild.yaml                   config: teams, ticket types, roles, limits
-├── tasks/
-│   ├── milestones.yaml          optional, ordered milestones
-│   ├── .lock                    lock file, never committed
-│   └── &lt;team&gt;/
-│       └── NNNN-&lt;slug&gt;.md       one task
-├── decisions/
-│   └── NNNN-&lt;slug&gt;.md           requests that need a person’s answer
-└── inbox/
-    └── NNNN-&lt;slug&gt;.md           messages from a person to the planner</code></pre>
-
-<h3>Several projects</h3>
-
-<p>A repo that builds several things (a backend, a mobile app, a web app) gives each one a folder,
-with its own <code>project.yaml</code>, <code>milestones.yaml</code> and team folders:</p>
+<p>A board is the <code>tasks/</code> folder. Every board uses the same three-level layout,
+<code>tasks/&lt;project&gt;/&lt;team&gt;/NNNN-&lt;slug&gt;.md</code>, starting with
+<code>tasks/default/</code> as its base catch-all project. Adding more projects later
+(<code>backend/</code>, <code>mobile/</code>, <code>web/</code>) adds sibling folders without
+moving existing files or changing folder depth:</p>
 
 <pre><code>&lt;repo&gt;/
-├── guild.yaml                   shared config
+├── guild.yaml                   shared config: teams, ticket types, roles, limits
 ├── tasks/
-│   ├── .lock                    one lock for the whole board
-│   ├── backend/
+│   ├── README.md                explains that the repo uses FlatTasks
+│   ├── .lock                    one lock for the whole board, never committed
+│   ├── default/                 base catch-all project (when no project is specified)
 │   │   ├── project.yaml         see Projects
-│   │   ├── milestones.yaml      this project’s milestones
+│   │   ├── milestones.yaml      optional, ordered milestones
+│   │   └── &lt;team&gt;/
+│   │       └── NNNN-&lt;slug&gt;.md   one task
+│   ├── backend/                 optional additional projects
+│   │   ├── project.yaml
+│   │   ├── milestones.yaml
 │   │   └── &lt;team&gt;/
 │   │       └── NNNN-&lt;slug&gt;.md
-│   ├── mobile/
 │   └── web/
-├── decisions/                   shared by every project
-└── inbox/</code></pre>
+├── decisions/                   shared: requests that need a person’s answer
+│   └── NNNN-&lt;slug&gt;.md
+└── inbox/                       shared: messages from a person to the planner
+    └── NNNN-&lt;slug&gt;.md</code></pre>
 
 <ul>
-  <li>A folder directly in <code>tasks/</code> that holds a <code>project.yaml</code> is a
-  <a href="#projects">project</a>. If any does, every folder in <code>tasks/</code> MUST be one:
-  the two shapes are not mixed.</li>
+  <li>Every folder directly in <code>tasks/</code> MUST be a <a href="#projects">project</a>
+  holding a <code>project.yaml</code>.</li>
+  <li><code>tasks/default/</code> is the initial and catch-all project: when a command omits
+  <code>&lt;project&gt;/</code> (for example <code>ft new engineering "..."</code>), the task is
+  filed in <code>tasks/default/&lt;team&gt;/</code>.</li>
+  <li><code>tasks/README.md</code> SHOULD sit at the top of <code>tasks/</code>, giving people and
+  unfamiliar agents a brief overview of the board.</li>
   <li><code>&lt;team&gt;</code> MUST be a team named in the <a href="#config">config</a>, and one of
   the project’s <code>teams</code> if it lists them.</li>
   <li><code>NNNN</code> is four digits, zero-padded, unique within its folder. It MUST be one
@@ -114,24 +108,26 @@ with its own <code>project.yaml</code>, <code>milestones.yaml</code> and team fo
   does: the path is a permanent address that commits refer to.</li>
   <li>Files whose names do not match <code>^\d{4}-.+\.md$</code> (a <code>README.md</code>, a
   <code>.gitkeep</code>, a temporary file) are not tasks, and readers MUST ignore them.</li>
-  <li>Repos made before the folder was renamed keep their board in <code>todo/</code>. Readers
-  SHOULD look for <code>tasks/</code> first and fall back to <code>todo/</code>.</li>
+  <li><em>Legacy compatibility:</em> older boards kept team folders directly in
+  <code>todo/&lt;team&gt;/</code> without <code>project.yaml</code>; readers SHOULD still read
+  them.</li>
 </ul>
 
 <h2 id="ids">Ids</h2>
 
 <table>
   <tr><th>Kind</th><th>Form</th><th>Example</th><th>Numbered within</th></tr>
-  <tr><td>Task, one project</td><td><code>&lt;team prefix&gt;-NNNN</code></td><td><code>ENG-0007</code></td><td><code>tasks/&lt;team&gt;/</code></td></tr>
-  <tr><td>Task, several projects</td><td><code>&lt;project prefix&gt;-&lt;team prefix&gt;-NNNN</code></td><td><code>WEB-ENG-0007</code></td><td><code>tasks/&lt;project&gt;/&lt;team&gt;/</code></td></tr>
+  <tr><td>Task in <code>default</code> (no prefix)</td><td><code>&lt;team prefix&gt;-NNNN</code></td><td><code>ENG-0007</code></td><td><code>tasks/default/&lt;team&gt;/</code></td></tr>
+  <tr><td>Task in a prefixed project</td><td><code>&lt;project prefix&gt;-&lt;team prefix&gt;-NNNN</code></td><td><code>WEB-ENG-0007</code></td><td><code>tasks/&lt;project&gt;/&lt;team&gt;/</code></td></tr>
   <tr><td>Decision</td><td><code>DEC-NNNN</code></td><td><code>DEC-0002</code></td><td><code>decisions/</code></td></tr>
   <tr><td>Message</td><td><code>MSG-NNNN</code></td><td><code>MSG-0014</code></td><td><code>inbox/</code></td></tr>
 </table>
 
 <p>The number in the id MUST equal the number in the file name. Ids are compared without regard
-to case and are never reused, even after a task is cancelled. The project prefix keeps ids unique
-across the repo, so <code>depends_on</code>, decisions and commits can name a task in any
-project.</p>
+to case and are never reused, even after a task is cancelled. <code>tasks/default/project.yaml</code>
+MAY omit <code>prefix</code> (or leave it empty) so default tasks keep short two-part ids
+(<code>ENG-0007</code>); every other project MUST define a unique <code>prefix</code>
+(<code>WEB-ENG-0007</code>), keeping ids unique across the repo.</p>
 
 <h2 id="anatomy">File anatomy</h2>
 
@@ -260,7 +256,7 @@ is a heading and a markdown text:</p>
 <p>Because the arrow is regular, a task’s whole status history can be recovered from its
 log:</p>
 
-<pre><code>grep -E '^### .* \(.* → .*\)$' tasks/engineering/0001-*.md</code></pre>
+<pre><code>grep -E '^### .* \(.* → .*\)$' tasks/default/engineering/0001-*.md</code></pre>
 
 <h2 id="lifecycle">Lifecycle</h2>
 
@@ -365,7 +361,7 @@ branch.</p>
 </ul>
 
 <p>Then <code>git log --grep ENG-0007</code> lists every commit for a task, and <code>git log --
-tasks/engineering/0007-*.md</code> shows each state it passed through.</p>
+tasks/default/engineering/0007-*.md</code> shows each state it passed through.</p>
 
 <h2 id="decisions">Decisions</h2>
 
@@ -403,9 +399,8 @@ writes to the planner without touching the board:</p>
 <h2 id="milestones">Milestones</h2>
 
 <p>Schema: <a href="schema/milestones.schema.json"><code>milestones.schema.json</code></a>.
-<code>milestones.yaml</code> lists what ships on the way to launch, in order. It sits beside the
-team folders: <code>tasks/milestones.yaml</code> on a one-project board, and
-<code>tasks/&lt;project&gt;/milestones.yaml</code> for each project otherwise.</p>
+<code>tasks/&lt;project&gt;/milestones.yaml</code> lists what ships on the way to launch for that
+project, in order:</p>
 
 <pre><code>- {id: 1, name: Local notes, goal: "Create, edit, search and export notes on one device"}
 - {id: 2, name: Sync and sharing, goal: "Notes appear on a second device within a minute"}</code></pre>
@@ -415,14 +410,14 @@ every <code>goal</code>: in a flow mapping, an unquoted comma ends the value.</p
 
 <h2 id="projects">Projects</h2>
 
-<p>Schema: <a href="schema/project.schema.json"><code>project.schema.json</code></a>. On a board
-with several projects, each <code>tasks/&lt;project&gt;/project.yaml</code> holds what is true of the
-whole project rather than of any one task, so an agent learns what it is working on without
-reading every task:</p>
+<p>Schema: <a href="schema/project.schema.json"><code>project.schema.json</code></a>. Every
+<code>tasks/&lt;project&gt;/project.yaml</code>—including <code>tasks/default/project.yaml</code>—holds
+what is true of the whole project rather than of any one task, so an agent learns what it is
+working on without reading every task:</p>
 
 <pre><code class="language-yaml"># tasks/web/project.yaml
 name: Acme Notes web app
-prefix: WEB                       # WEB + team ENG gives WEB-ENG-0007
+prefix: WEB                       # WEB + team ENG gives WEB-ENG-0007 (optional in tasks/default/)
 description: The browser client. Talks to the backend's public API only.
 status: active                    # active, paused, done or archived
 lead: guildmaster                 # plans the project and triages its blocked tasks
@@ -435,8 +430,10 @@ links:
 created: '2026-11-02T09:00:00Z'</code></pre>
 
 <ul>
-  <li><code>name</code> and <code>prefix</code> are required. The prefix MUST be unique in the repo
-  and MUST NOT change once the project has tasks: it is part of their ids.</li>
+  <li><code>name</code> is required on every project. <code>prefix</code> MAY be omitted (or empty)
+  in <code>tasks/default/project.yaml</code> so default tasks keep short ids
+  (<code>ENG-0007</code>); every other project MUST define a non-empty <code>prefix</code> unique
+  in the repo, and it MUST NOT change once the project has tasks.</li>
   <li>Milestones belong to one project. A task’s <code>milestone</code> names one from its own
   project’s <code>milestones.yaml</code>.</li>
   <li>Tools MAY suggest <code>paths</code> as a new task’s <code>touches</code>, and MAY warn when a

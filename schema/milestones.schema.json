@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flat-tasks.com/schema/milestones.schema.json",
   "title": "FlatTasks milestones",
-  "description": "milestones.yaml: what ships on the way to launch, in order. tasks/milestones.yaml on a one-project board; tasks/<project>/milestones.yaml for each project otherwise. The first milestone with open tasks (or none planned yet) is the current one.",
+  "description": "tasks/<project>/milestones.yaml: what ships on the way to launch for this project, in order. The first milestone with open tasks (or none planned yet) is the current one.",
   "type": "array",
   "items": {
     "type": "object",

@@ -161,15 +161,15 @@ class Board:
         return [Doc.read(p) for p in sorted(folder.iterdir()) if FILE_RE.match(p.name)]
 
     def projects(self) -> dict[str, dict]:
-        """Folder name -> project.yaml mapping, or {} on a single-project board."""
+        """Folder name -> project.yaml mapping, or {} on a legacy flat board."""
         if not self.tasks.is_dir():
             return {}
         found = {}
         for folder in sorted(p for p in self.tasks.iterdir() if p.is_dir()):
             if (folder / "project.yaml").is_file():
                 meta = yaml.safe_load((folder / "project.yaml").read_text(encoding="utf-8")) or {}
-                if not str(meta.get("prefix", "")).strip():
-                    raise BoardError(f"{folder / 'project.yaml'}: needs a prefix")
+                if folder.name != "default" and not str(meta.get("prefix", "")).strip():
+                    raise BoardError(f"{folder / 'project.yaml'}: non-default project needs a prefix")
                 found[folder.name] = meta
         return found
 

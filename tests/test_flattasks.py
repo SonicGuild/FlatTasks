@@ -32,10 +32,12 @@ def test_repo_and_example_boards_validate():
     assert errors_ex == [] and n_ex == 10 and d_ex == 1
 
 
-def test_single_project_lifecycle_and_validation(tmp_path: Path):
+def test_default_project_lifecycle_and_validation(tmp_path: Path):
     assert run_ft(tmp_path, "init", "--name", "Acme") == 0
     assert (tmp_path / "guild.yaml").is_file()
-    assert (tmp_path / "tasks" / "milestones.yaml").is_file()
+    assert (tmp_path / "tasks" / "README.md").is_file()
+    assert (tmp_path / "tasks" / "default" / "project.yaml").is_file()
+    assert (tmp_path / "tasks" / "default" / "milestones.yaml").is_file()
 
     desc = (
         "## Description\nBuild note storage.\n\n"
@@ -45,6 +47,7 @@ def test_single_project_lifecycle_and_validation(tmp_path: Path):
         tmp_path, "new", "engineering", "Store notes", "--type", "code", "--milestone", "1",
         "--touches", "src/storage", "-m", desc,
     ) == 0
+    assert (tmp_path / "tasks" / "default" / "engineering" / "0001-store-notes.md").is_file()
 
     # Cannot start twice
     assert run_ft(tmp_path, "start", "ENG-0001") == 0
@@ -100,22 +103,28 @@ def test_single_project_lifecycle_and_validation(tmp_path: Path):
     assert errors == [] and num_tasks == 2 and num_decisions == 1
 
 
-def test_multi_project_init_and_ids(tmp_path: Path):
+def test_multi_project_init_and_default_catchall(tmp_path: Path):
     assert run_ft(tmp_path, "init", "--project", "Backend API", "--prefix", "BE") == 0
     assert run_ft(tmp_path, "init", "--project", "Web App", "--prefix", "WEB") == 0
+    assert (tmp_path / "tasks" / "README.md").is_file()
+    assert (tmp_path / "tasks" / "default" / "project.yaml").is_file()
 
-    # Must qualify team with project/team on a multi-project board
-    assert run_ft(tmp_path, "new", "engineering", "Missing project", "-m", "desc") == 1
+    # Omitting <project>/ routes to tasks/default/<team>/ with a short ID
+    assert run_ft(tmp_path, "new", "engineering", "Shared repo chore", "--milestone", "1", "-m", "desc") == 0
+    assert (tmp_path / "tasks" / "default" / "engineering" / "0001-shared-repo-chore.md").is_file()
+
+    # Explicit <project>/<team> routes to that project with its prefix
+    assert run_ft(tmp_path, "new", "unknown-proj/engineering", "Bad project", "-m", "desc") == 1
     assert run_ft(tmp_path, "new", "backend-api/engineering", "Create REST endpoints", "--milestone", "1", "-m", "desc") == 0
     assert run_ft(
         tmp_path, "new", "web-app/engineering", "Wire API client",
-        "--depends-on", "BE-ENG-0001", "--milestone", "1", "-m", "desc",
+        "--depends-on", "BE-ENG-0001,ENG-0001", "--milestone", "1", "-m", "desc",
     ) == 0
 
     board = Board(tmp_path)
-    assert {t.id for t in board.all()} == {"BE-ENG-0001", "WEB-ENG-0001"}
+    assert {t.id for t in board.all()} == {"ENG-0001", "BE-ENG-0001", "WEB-ENG-0001"}
     errors, num_tasks, _ = validate_board(tmp_path)
-    assert errors == [] and num_tasks == 2
+    assert errors == [] and num_tasks == 3
 
 
 def test_backwards_compatible_todo_folder(tmp_path: Path):

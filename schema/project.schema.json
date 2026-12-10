@@ -2,19 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flat-tasks.com/schema/project.schema.json",
   "title": "FlatTasks project",
-  "description": "tasks/<project>/project.yaml: one project in a repo that holds several (backend, mobile, web, ...). The folder it sits in is the project; beside it are the project's milestones.yaml and one folder per team.",
+  "description": "tasks/<project>/project.yaml: project-level metadata. Every board starts with tasks/default/project.yaml as its base catch-all project (where prefix may be omitted so task ids stay short, like ENG-0001); additional projects (backend, mobile, web, ...) sit alongside it as sibling folders with their own non-empty prefix (WEB-ENG-0001).",
   "type": "object",
-  "required": ["name", "prefix"],
+  "required": ["name"],
   "properties": {
     "name": {
-      "description": "Display name.",
+      "description": "Display name of the project.",
       "type": "string",
       "minLength": 1
     },
     "prefix": {
-      "description": "Goes in front of every task id in the project: prefix WEB and team prefix ENG give WEB-ENG-0003. Unique in the repo. Never changes once tasks exist.",
+      "description": "Prepended to every task id in the project: prefix WEB and team prefix ENG give WEB-ENG-0003. May be omitted or empty in tasks/default/project.yaml so default tasks keep short ids (ENG-0003); required and unique for every other project. Never changes once tasks exist.",
       "type": "string",
-      "pattern": "^[A-Z][A-Z0-9]*$"
+      "pattern": "^([A-Z][A-Z0-9]*)?$"
     },
     "description": {
       "description": "What the project is, in a sentence or two, for an agent that has never seen it.",

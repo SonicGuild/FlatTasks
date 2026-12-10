@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flat-tasks.com/schema/task.schema.json",
   "title": "FlatTasks task front matter",
-  "description": "The YAML front matter of a task file at tasks/<team>/NNNN-slug.md, or tasks/<project>/<team>/NNNN-slug.md on a board with projects. The body and comment log are described in SPEC.md.",
+  "description": "The YAML front matter of a task file at tasks/<project>/<team>/NNNN-slug.md (starting with tasks/default/<team>/). The body and comment log are described in SPEC.md.",
   "type": "object",
   "required": [
     "id",
@@ -20,7 +20,7 @@
   ],
   "properties": {
     "id": {
-      "description": "<TEAM PREFIX>-<NNNN>, or <PROJECT PREFIX>-<TEAM PREFIX>-<NNNN> on a board with projects. The number is the file's four-digit prefix; the prefixes come from project.yaml and the config. Never changes.",
+      "description": "<TEAM PREFIX>-<NNNN> in tasks/default/ (when default omits a project prefix), or <PROJECT PREFIX>-<TEAM PREFIX>-<NNNN> in named projects. The number is the file's four-digit prefix; the prefixes come from project.yaml and the config. Never changes.",
       "type": "string",
       "pattern": "^[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)?-[0-9]{4}$"
     },
@@ -31,7 +31,7 @@
       "pattern": "^[^\\n]+$"
     },
     "team": {
-      "description": "The team folder that holds the file (tasks/<team>/, or tasks/<project>/<team>/). Must be a team in the config. Never changes.",
+      "description": "The team folder that holds the file (tasks/<project>/<team>/). Must be a team in the config. Never changes.",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*$"
     },
@@ -83,7 +83,7 @@
       "default": []
     },
     "milestone": {
-      "description": "An id from the milestones.yaml beside the team folders (tasks/milestones.yaml, or tasks/<project>/milestones.yaml). Omit it, or set null, if the task belongs to no milestone.",
+      "description": "An id from tasks/<project>/milestones.yaml. Omit it, or set null, if the task belongs to no milestone.",
       "type": [
         "integer",
         "null"

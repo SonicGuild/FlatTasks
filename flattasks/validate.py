@@ -122,7 +122,9 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                 team_roots.append((p.name, tdir))
         seen_prefixes: dict[str, str] = {}
         for pname, pmeta in projects.items():
-            pref = str(pmeta.get("prefix", ""))
+            pref = str(pmeta.get("prefix") or "").strip()
+            if pname != "default" and not pref:
+                fail(board_dir / pname / "project.yaml", "prefix is required for non-default projects")
             if pref in seen_prefixes:
                 fail(board_dir / pname / "project.yaml", f"duplicate project prefix {pref!r} (also used by {seen_prefixes[pref]})")
             elif pref:
@@ -167,9 +169,10 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                 if tprefix is None:
                     fail(path, f"team {team_dir.name!r} is not in guild.yaml")
                 else:
-                    expected_prefix = f"{proj_meta['prefix']}-{tprefix}-" if proj_meta and proj_meta.get("prefix") else f"{tprefix}-"
-                    if not task_id.startswith(expected_prefix):
-                        fail(path, f"id {task_id} should start with {expected_prefix}")
+                    proj_pref = str((proj_meta or {}).get("prefix") or "").strip()
+                    expected_id = f"{proj_pref}-{tprefix}-{match[1]}" if proj_pref else f"{tprefix}-{match[1]}"
+                    if task_id != expected_id:
+                        fail(path, f"id {task_id} should be {expected_id}")
                 types = config.get("ticket_types", {})
                 if meta.get("type") not in types:
                     fail(path, f"type {meta.get('type')!r} is not in guild.yaml ticket_types")

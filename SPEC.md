@@ -8,54 +8,43 @@ and Guild disagree, Guild's behaviour is what ships and this document has a bug.
 
 ## 1. Layout
 
-A board is the `tasks/` folder. It takes one of two shapes.
-
-**One project.** The repo is one project, so the team folders sit directly in `tasks/`:
-
-```text
-<repo>/
-├── guild.yaml                     config: teams, ticket types, roles, limits
-├── tasks/
-│   ├── milestones.yaml            optional, ordered milestones
-│   ├── .lock                      lock file, never committed
-│   └── <team>/
-│       └── NNNN-<slug>.md         one task
-├── decisions/
-│   └── NNNN-<slug>.md             requests that need a human answer
-└── inbox/
-    └── NNNN-<slug>.md             messages from the human to the planner
-```
-
-**Several projects.** A repo that builds several things (a backend, a mobile app, a web app)
-gives each one a folder in `tasks/`, with its own `project.yaml`, `milestones.yaml` and team
-folders:
+A board is the `tasks/` folder. Every board uses the same three-level layout:
+`tasks/<project>/<team>/NNNN-<slug>.md`, starting with `tasks/default/` as its base catch-all
+project. Adding more projects later (`backend/`, `mobile/`, `web/`) adds sibling folders without
+moving existing files or changing folder depth:
 
 ```text
 <repo>/
 ├── guild.yaml                     shared config: teams, ticket types, roles, limits
 ├── tasks/
-│   ├── .lock                      one lock for the whole board
-│   ├── backend/
-│   │   ├── project.yaml           name, id prefix, lead, code paths, links (section 10)
-│   │   ├── milestones.yaml        this project's milestones
-│   │   ├── engineering/
-│   │   │   └── NNNN-<slug>.md
-│   │   └── qa/
-│   ├── mobile/
+│   ├── README.md                  explains that the repo uses FlatTasks
+│   ├── .lock                      one lock for the whole board, never committed
+│   ├── default/                   base project (catch-all when no project is specified)
+│   │   ├── project.yaml           project metadata (section 10)
+│   │   ├── milestones.yaml        optional, ordered milestones for this project
+│   │   └── <team>/
+│   │       └── NNNN-<slug>.md     one task
+│   ├── backend/                   optional additional projects
 │   │   ├── project.yaml
 │   │   ├── milestones.yaml
-│   │   └── engineering/
+│   │   ├── engineering/
+│   │   └── qa/
 │   └── web/
 │       ├── project.yaml
 │       ├── milestones.yaml
 │       ├── design/
 │       └── engineering/
-├── decisions/                     shared: a decision can hold tasks in several projects
-└── inbox/
+├── decisions/                     shared: requests that need a human answer
+│   └── NNNN-<slug>.md
+└── inbox/                         shared: messages from the human to the planner
+    └── NNNN-<slug>.md
 ```
 
-- A folder directly in `tasks/` that holds a `project.yaml` is a project. If any folder holds one,
-  every folder in `tasks/` MUST be a project: the two shapes are not mixed.
+- Every folder directly in `tasks/` MUST be a project holding a `project.yaml`.
+- `tasks/default/` is the initial and catch-all project: when a command omits `<project>/`
+  (for example `ft new engineering "..."`), the task is filed in `tasks/default/<team>/`.
+- `tasks/README.md` SHOULD sit at the top of `tasks/`, giving humans and unfamiliar agents a
+  brief overview of the board.
 - `<team>` MUST be a key of `teams` in the config, and, if the project lists `teams`, one of those.
 - `NNNN` is a four-digit, zero-padded number, unique within its folder. It MUST be one more
   than the highest number already in that folder (gaps left by deleted files are not reused).
@@ -64,22 +53,23 @@ folders:
   MUST NOT change if the title does: the path is a permanent address that commits refer to.
 - Files whose names do not match `^\d{4}-.+\.md$` (for example `README.md`, `.gitkeep`,
   temporary files) are not tasks and MUST be ignored by readers.
-- Repos made before the folder was renamed keep their board in `todo/`. Readers SHOULD look
-  for `tasks/` first and fall back to `todo/`; when both exist, `tasks/` is the board.
+- *Legacy compatibility:* older boards created before `tasks/default/` kept team folders directly
+  in `todo/<team>/` (or `tasks/<team>/` without `project.yaml`). Readers SHOULD still read them.
 
 ## 2. Ids
 
 | Kind | Form | Example | Number comes from |
 |---|---|---|---|
-| Task, one project | `<team prefix>-NNNN` | `ENG-0007` | `tasks/<team>/` |
-| Task, several projects | `<project prefix>-<team prefix>-NNNN` | `WEB-ENG-0007` | `tasks/<project>/<team>/` |
+| Task in `default` (no prefix) | `<team prefix>-NNNN` | `ENG-0007` | `tasks/default/<team>/` |
+| Task in a prefixed project | `<project prefix>-<team prefix>-NNNN` | `WEB-ENG-0007` | `tasks/<project>/<team>/` |
 | Decision | `DEC-NNNN` | `DEC-0002` | `decisions/` |
 | Message | `MSG-NNNN` | `MSG-0014` | `inbox/` |
 
 The number in the id MUST equal the number in the file name. Ids are compared without regard
-to case and are never reused, even after a task is cancelled. The project prefix keeps ids
-unique across the repo, so `depends_on`, decisions and commit subjects can name a task in any
-project.
+to case and are never reused, even after a task is cancelled. `tasks/default/project.yaml` MAY
+omit `prefix` (or leave it empty) so tasks in `default` keep short two-part ids (`ENG-0007`);
+every other project MUST define a unique `prefix` (`WEB-ENG-0007`), keeping ids unique across
+the whole repo.
 
 ## 3. File anatomy
 
@@ -116,10 +106,10 @@ Validated by the JSON Schemas in [`schema/`](schema/):
 
 | File | Schema |
 |---|---|
-| `tasks/[<project>/]<team>/NNNN-*.md` | [`task.schema.json`](schema/task.schema.json) |
+| `tasks/<project>/<team>/NNNN-*.md` | [`task.schema.json`](schema/task.schema.json) |
 | `decisions/NNNN-*.md` | [`decision.schema.json`](schema/decision.schema.json) |
 | `inbox/NNNN-*.md` | [`message.schema.json`](schema/message.schema.json) |
-| `tasks/[<project>/]milestones.yaml` | [`milestones.schema.json`](schema/milestones.schema.json) |
+| `tasks/<project>/milestones.yaml` | [`milestones.schema.json`](schema/milestones.schema.json) |
 | `tasks/<project>/project.yaml` | [`project.schema.json`](schema/project.schema.json) |
 | `guild.yaml` (board keys) | [`config.schema.json`](schema/config.schema.json), applied to the effective config: Guild merges a project's `guild.yaml` over its built-in defaults |
 
@@ -187,7 +177,7 @@ Because the `(<from> → <to>)` suffix is regular, the full status history of a 
 recovered from the log alone:
 
 ```sh
-grep -E '^### .* · .* \(.* → .*\)$' tasks/engineering/0001-*.md
+grep -E '^### .* · .* \(.* → .*\)$' tasks/default/engineering/0001-*.md
 ```
 
 ## 4. Lifecycle
@@ -295,7 +285,7 @@ Task files are committed with the work they describe, in the same commit, on the
 - Body: the last comment, which is the outcome the commit records.
 - Trailer: `Guild-Run: <run id>`, naming the run's log directory (prompt, transcript, checks).
 
-So `git log --grep ENG-0007` lists every commit for a task, and `git log -- tasks/engineering/0007-*.md`
+So `git log --grep ENG-0007` lists every commit for a task, and `git log -- tasks/default/engineering/0007-*.md`
 shows each state it passed through, beside the code that moved it there.
 
 ## 8. Decisions
@@ -329,10 +319,18 @@ from request to commit stays traceable.
 
 ## 10. Projects
 
-On a board with several projects, each `tasks/<project>/` folder describes itself in
-`project.yaml` ([schema](schema/project.schema.json)). It holds what is true of the whole
-project rather than of any one task, so an agent can learn what it is working on without
-reading every task:
+Every `tasks/<project>/` folder—including `tasks/default/`—describes itself in `project.yaml`
+([schema](schema/project.schema.json)). It holds what is true of the whole project rather than of
+any one task, so an agent can learn what it is working on without reading every task:
+
+```yaml
+# tasks/default/project.yaml
+name: Acme Notes
+description: Default catch-all project for shared and general repository work.
+status: active
+lead: guildmaster
+created: '2026-11-01T09:00:00Z'
+```
 
 ```yaml
 # tasks/web/project.yaml
@@ -350,8 +348,12 @@ links:
 created: '2026-11-02T09:00:00Z'
 ```
 
-- `name` and `prefix` are required. `prefix` MUST be unique in the repo and MUST NOT change once
-  the project has tasks, because it is part of their ids.
+- `name` is required on every project. `prefix` MAY be omitted (or empty) in
+  `tasks/default/project.yaml` so default tasks keep short ids (`ENG-0007`); every other project
+  MUST define a non-empty `prefix` that is unique in the repo, and `prefix` MUST NOT change once
+  the project has tasks.
+- When a tool creates a task without an explicit `<project>/` (e.g. `ft new engineering "..."`),
+  it files the task in `tasks/default/<team>/`.
 - The project's `milestones.yaml` sits beside it. Milestones belong to one project; a task's
   `milestone` names one from its own project's file.
 - `paths` say where the project's code lives. Tools MAY suggest them as a new task's `touches`

@@ -45,12 +45,13 @@ pip install flat-tasks</code></pre>
 
 <h3>Initialize a repository</h3>
 
-<p>Run <code>ft init</code> at the root of your git repository. It creates <code>tasks/</code>,
-<code>guild.yaml</code> (teams, ticket types and roles), <code>milestones.yaml</code>, and ignores
-lock and scratch files in <code>.gitignore</code>:</p>
+<p>Run <code>ft init</code> at the root of your git repository. It creates
+<code>tasks/README.md</code>, the base catch-all project in <code>tasks/default/</code>
+(<code>project.yaml</code> and <code>milestones.yaml</code>), <code>guild.yaml</code> (teams, ticket
+types and roles), and ignores lock and scratch files in <code>.gitignore</code>:</p>
 
-<pre><code>ft init                                       # single-project repo (tasks/&lt;team&gt;/)
-ft init --project Backend --prefix BE         # or a multi-project repo (tasks/backend/)
+<pre><code>ft init                                       # scaffolds tasks/README.md and tasks/default/
+ft init --project Backend --prefix BE         # optional: add sibling projects (tasks/backend/)
 ft init --project Web --prefix WEB            # add as many projects as the repo builds
 ft validate                                   # check every file against the JSON Schemas</code></pre>
 
@@ -88,8 +89,9 @@ Let a person rename a note in place from the note list, without opening it.
 - [ ] An empty title is refused with a message, and the old title is kept
 EOF</code></pre>
 
-<p>The tool takes the next number in <code>tasks/engineering/</code>, writes the file and
-moves the checklist into the front matter, where criteria can be checked off one by one:</p>
+<p>Because no project was prefixed on <code>engineering</code>, the tool files it under the
+catch-all project <code>tasks/default/engineering/</code>, takes the next number, and moves the
+checklist into the front matter, where criteria can be checked off one by one:</p>
 
 <pre><code>---
 id: ENG-0008
@@ -236,7 +238,7 @@ Renamed a note from the list in the built app; Enter saved,
 Escape cancelled, an empty and a spaces-only title were refused.</code></pre>
 
 <p>The task is <code>done</code>. It could not have got there with a criterion unchecked.
-The file now holds the whole story, and <code>git log -- tasks/engineering/0008-*.md</code>
+The file now holds the whole story, and <code>git log -- tasks/default/engineering/0008-*.md</code>
 shows each step beside the code it describes.</p>
 </section>
 
@@ -273,9 +275,9 @@ shows each step beside the code it describes.</p>
 
 <h2 id="look">Looking around</h2>
 
-<pre><code>grep -h '^status:' tasks/*/*.md | sort | uniq -c        # the board at a glance
-grep -l '^status: needs_human' tasks/*/*.md              # waiting on a person
-grep -E '^### .* \(.* → .*\)$' tasks/*/*.md              # every status change
+<pre><code>grep -h '^status:' tasks/*/*/*.md | sort | uniq -c      # the board at a glance
+grep -l '^status: needs_human' tasks/*/*/*.md            # waiting on a person
+grep -E '^### .* \(.* → .*\)$' tasks/*/*/*.md            # every status change
 git log --since=yesterday --stat -- tasks/               # what moved since yesterday</code></pre>
 
 <p>Next: the full rules, in <a href="syntax">Syntax</a>.</p>
