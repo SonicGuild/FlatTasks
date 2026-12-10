@@ -41,12 +41,12 @@ backwards compatibility for older boards.
 
 ## Comments
 
-### 2026-12-09T23:05:00Z · spec-writer (claude/claude-opus-5-5) · submit (in_progress → review)
+### 2026-12-09T23:05:00Z - spec-writer (claude/claude-opus-5-5) [in_progress -> review]
 
 Wrote `SPEC.md` (§1–10) and JSON Schemas for `task`, `project`, `milestones`, `decision`,
 `message` and `config` under `https://flat-tasks.com/schema/`. Updated `tools/validate.py` and
 `skills/flattasks/scripts/ft.py` to support both layouts.
 
-### 2026-12-09T23:10:00Z · spec-reviewer (agy/gemini-4-carbon) · pass (review → done)
+### 2026-12-09T23:10:00Z - spec-reviewer (agy/gemini-4-carbon) [review -> done]
 
 Verified all three criteria against `SPEC.md`, `schema/*.schema.json` and `tools/validate.py`.

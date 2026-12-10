@@ -51,10 +51,10 @@ const colors = HighlightStyle.define([
   { tag: tags.comment, color: "var(--ed-muted)", fontStyle: "italic" },
 ]);
 
-// FlatTasks specifics on top of the grammar: task ids, and the `(from → to)` of a move.
+// FlatTasks specifics on top of the grammar: task ids, and the `[from -> to]` of a move.
 const STATUS = "backlog|ready|in_progress|review|qa|acceptance|blocked|needs_human|done|cancelled";
 const marks = new MatchDecorator({
-  regexp: new RegExp(String.raw`\b(?:(?:[A-Z][A-Z0-9]*-)?[A-Z][A-Z0-9]*-\d{4})\b|\b(?:${STATUS})(?= →|\))|(?<=status: )(?:${STATUS})\b|^### \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ|(?<=^\s*(?:- )?[\w-]+: )(?:true|false|null|-?\d+(?:\.\d+)?)$`, "g"),
+  regexp: new RegExp(String.raw`\b(?:(?:[A-Z][A-Z0-9]*-)?[A-Z][A-Z0-9]*-\d{4})\b|\b(?:${STATUS})(?=\s*->|\])|(?<=status: )(?:${STATUS})\b|^### \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ|(?<=^\s*(?:- )?[\w-]+: )(?:true|false|null|-?\d+(?:\.\d+)?)$`, "g"),
   decoration: (m) => {
     if (/^###/.test(m[0])) return Decoration.mark({ class: "cm-ft-time" });
     if (/-\d{4}$/.test(m[0])) return Decoration.mark({ class: "cm-ft-id" });

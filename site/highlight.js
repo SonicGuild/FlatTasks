@@ -1,7 +1,7 @@
 // FlatTasks highlighter. Adapted from the one in Sonic Guild's web UI: it builds DOM nodes
 // (never HTML strings), uses no libraries, and does not fully parse, so an unusual construct may
 // be coloured wrongly. On top of Guild's YAML and shell rules it understands whole task files:
-// front matter, the markdown body, and the comment log with its `verb (from → to)` moves.
+// front matter, the markdown body, and the comment log with its `[from -> to]` moves.
 //
 // Every <pre><code> on the page is highlighted. The language comes from a `language-*` class
 // (flattask, yaml, sh, tree, text) or is guessed from the content.
@@ -14,7 +14,7 @@
   const TASK_ID = String.raw`\b(?:(?:[A-Z][A-Z0-9]*-)?[A-Z][A-Z0-9]*-\d{4}|DEC-\d{4}|MSG-\d{4})\b`;
   const STRING = String.raw`"(?:\\.|[^"\\\n])*"|'(?:''|[^'\n])*'`;
   const NUMBER = String.raw`(?<![\w.-])-?\d+(?:\.\d+)?(?![\w.:-])`;
-  const ENTRY = /^(### )(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)( · )(.+?)( · )(.+)$/;
+  const ENTRY = /^(### )(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)( -\s+)([^\[\]\s](?:[^\[\]]*[^\[\]\s])?)(\s+\[([^\[\]]+)\])?$/;
 
   // ---- building blocks
 
@@ -91,12 +91,13 @@
   // ---- markdown body and comment log
 
   function entryHeading(out, m) {
-    out.append(span("hl-hash", m[1]), span("hl-time", m[2]), span("hl-punct", m[3]),
-      span("hl-author", m[4]), span("hl-punct", m[5]));
-    const move = /^(.*?) \((\w+) → (\w+)\)$/.exec(m[6]);
-    if (!move) { out.append(span("hl-verb", m[6])); return; }
-    out.append(span("hl-verb", move[1]), " (", span("hl-status hl-s-" + move[2], move[2]),
-      span("hl-punct", " → "), span("hl-status hl-s-" + move[3], move[3]), ")");
+    out.append(span("hl-hash", m[1]), span("hl-time", m[2]), span("hl-punct", m[3]), span("hl-author", m[4]));
+    if (!m[5]) return;
+    out.append(m[5].slice(0, m[5].indexOf("[")), span("hl-punct", "["));
+    const move = /^(\w+)(\s*->\s*)(\w+)$/.exec(m[6]);
+    if (!move) out.append(span("hl-verb", m[6]));
+    else out.append(span("hl-status hl-s-" + move[1], move[1]), span("hl-punct", move[2]), span("hl-status hl-s-" + move[3], move[3]));
+    out.append(span("hl-punct", "]"));
   }
 
   function markdownLine(out, line, state) {

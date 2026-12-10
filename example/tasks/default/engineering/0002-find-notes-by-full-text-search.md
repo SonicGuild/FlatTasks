@@ -47,7 +47,7 @@ Expose `search(query)` from `src/search/index.ts`.
 
 ## Comments
 
-### 2026-12-09T18:30:05Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-09T18:30:05Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0002-notes-fts.sql` (an FTS5 table plus insert, update and delete
 triggers on `notes`) and `src/search/index.ts`. Tests in `src/search/index.test.ts` cover
@@ -57,6 +57,6 @@ Checked criteria 1 and 2. Left 3 unchecked: the timing test passes locally in 41
 could not run it on the CI machine. The reviewer or acceptance should run
 `npm test -- search.perf` there and check it.
 
-### 2026-12-09T18:30:27Z · coordinator · checks
+### 2026-12-09T18:30:27Z - coordinator [checks]
 
 Passed: typecheck passed in 6s, unit passed in 15s.

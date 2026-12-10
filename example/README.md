@@ -48,7 +48,7 @@ grep -h '^status:' tasks/*/*/*.md | sort | uniq -c
 grep -l '^status: ready' tasks/*/*/*.md
 
 # Every status change ENG-0001 went through, and who made it
-grep -E '^### .* · .* \(.* → .*\)$' tasks/default/engineering/0001-*.md
+grep -E '^### .* \[.* -> .*\]$' tasks/default/engineering/0001-*.md
 
 # Everything waiting on a human
 grep -l '^status: needs_human' tasks/*/*/*.md; grep -l '^status: pending' decisions/*.md

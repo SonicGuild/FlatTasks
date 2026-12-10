@@ -193,8 +193,9 @@
     const checklist = criteria.length
       ? "\n\n## Acceptance criteria\n" + criteria.map((c) => `- [${c.done ? "x" : " "}] ${c.text}`).join("\n") : "";
     const entries = (result.entries || []).map((e) => {
-      const mv = /^(.*?) \((\w+) → (\w+)\)$/.exec(e.kind);
-      return { ...e, who: person(e.author), verb: mv ? mv[1] : e.kind, from: mv && mv[2], to: mv && mv[3] };
+      const kind = e.kind || "";
+      const mv = /^(\w+)\s*->\s*(\w+)$/.exec(kind);
+      return { ...e, kind, who: person(e.author), from: mv && mv[1], to: mv && mv[2] };
     });
     const number = /-(\d+)$/.exec(String(f.id || ""));
     return {
@@ -272,7 +273,7 @@
     add(doc, el("hr"), el("h2", "", "Comments"));
     if (!t.entries.length) doc.append(el("p", "faint", "No comments yet."));
     for (const e of t.entries) {
-      doc.append(el("h3", "", `${e.when} · ${e.author} · ${e.kind}`));
+      doc.append(el("h3", "", `${e.when} - ${e.author}${e.kind ? ` [${e.kind}]` : ""}`));
       markdown(e.text, doc);
     }
     into.append(...doc.childNodes);
@@ -321,9 +322,9 @@
       add(head, el("span", "trac-cnum", `comment:${n + 1}`), "Changed ", time(e.when), " by ", el("span", "trac-author", e.who.name));
       change.append(head);
       const fields = el("ul", "trac-changes");
-      if (e.from) fields.append(add(el("li"), el("strong", "", "Status"), " changed from ", el("em", "", human(e.from)), " to ", el("em", "", human(e.to))));
+      if (e.from && e.from !== e.to) fields.append(add(el("li"), el("strong", "", "Status"), " changed from ", el("em", "", human(e.from)), " to ", el("em", "", human(e.to))));
       else if (e.kind === "set") fields.append(add(el("li"), el("strong", "", "Properties"), " changed"));
-      else if (e.kind !== "comment") fields.append(add(el("li"), el("strong", "", title(e.kind))));
+      else if (e.kind && e.kind !== "comment" && !e.from) fields.append(add(el("li"), el("strong", "", title(e.kind))));
       if (e.who.detail) fields.append(add(el("li"), el("strong", "", "Agent"), " ", el("em", "", e.who.detail)));
       if (fields.childNodes.length) change.append(fields);
       if (e.text) change.append(md(e.text, "trac-wiki trac-comment"));
@@ -381,12 +382,12 @@
     const event = (who, ...parts) => add(el("li", "ln-event"), avatar(who.name, "xs"), el("b", "", who.name), " ", ...parts);
     feed.append(event(t.author, "created the issue", el("span", "ln-dot", " · "), time(t.created, true)));
     for (const e of t.entries) {
-      if (e.from) {
+      if (e.from && e.from !== e.to) {
         const [label] = LINEAR[e.to] || [title(e.to)];
         const [fromLabel] = LINEAR[e.from] || [title(e.from)];
         feed.append(add(el("li", "ln-event"), statusIcon(e.to), el("b", "", e.who.name), ` moved from ${fromLabel} to ${label}`,
           el("span", "ln-dot", " · "), time(e.when, true)));
-      } else if (e.kind !== "comment") {
+      } else if (e.kind && e.kind !== "comment" && !e.from) {
         feed.append(event(e.who, e.kind === "set" ? "changed properties" : human(e.kind), el("span", "ln-dot", " · "), time(e.when, true)));
       }
       if (e.text) {
@@ -462,11 +463,11 @@
     const main = el("div", "gh-main");
     main.append(ghBox(t.author, "opened", t.created, md(t.body), true));
     for (const e of t.entries) {
-      if (e.from) {
+      if (e.from && e.from !== e.to) {
         main.append(add(el("div", "gh-event"), add(el("span", "gh-event-icon"), ghStateIcon(e.to === "done" ? "done" : e.to === "cancelled" ? "notplanned" : "open")),
           add(el("span"), el("b", "gh-strong", e.who.name), " moved this from ", el("b", "gh-strong", title(e.from)), " to ",
             el("b", "gh-strong", title(e.to)), " ", time(e.when, false, "gh-muted"))));
-      } else if (e.kind !== "comment") {
+      } else if (e.kind && e.kind !== "comment" && !e.from) {
         main.append(add(el("div", "gh-event"), add(el("span", "gh-event-icon gh-dot")),
           add(el("span"), el("b", "gh-strong", e.who.name), ` ${e.kind === "set" ? "updated fields" : human(e.kind)} `, time(e.when, false, "gh-muted"))));
       }

@@ -22,7 +22,7 @@ What is holding up sync? Plain language please.
 
 ## Comments
 
-### 2026-12-09T20:10:41Z · guildmaster (codex/gpt-6.2-sol) · reply
+### 2026-12-09T20:10:41Z - guildmaster (codex/gpt-6.2-sol) [answering -> answered]
 
 Sync (ENG-0005) is waiting for you on DEC-0001. The spec says to sync through WebDAV, but two
 of the four WebDAV servers we tested cannot safely tell when two devices edit the same note at

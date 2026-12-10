@@ -409,9 +409,10 @@ def cmd_decision(board: Board, args) -> None:
         for doc in tasks:
             if doc.status in CLOSED:
                 continue
+            before = doc.status
             doc.meta["status"] = "needs_human"
             doc.meta["blocked_on"] = dec_id
-            doc.log(args.author, "needs_human", f"Waiting on human decision {dec_id}: {args.title}")
+            doc.log(args.author, f"{before} -> needs_human", f"Waiting on human decision {dec_id}: {args.title}")
             doc.write()
     print(f"{dec_id}  {path.relative_to(board.root)}")
 
@@ -425,18 +426,20 @@ def cmd_resolve(board: Board, args) -> None:
             raise BoardError(f"no decision {args.id}")
         if doc.meta["status"] != "pending":
             raise BoardError(f"{doc.id} is already {doc.meta['status']}")
+        before_dec = doc.meta["status"]
         doc.meta["status"] = "approved" if approved else "rejected"
-        doc.log(args.author, doc.meta["status"], note)
+        doc.log(args.author, f"{before_dec} -> {doc.meta['status']}", note)
         doc.write()
         for task_id in doc.meta.get("blocks") or []:
             task = board.get(task_id)
             if task.meta.get("blocked_on") != doc.id or task.status != "needs_human":
                 continue
+            before_task = task.status
             task.meta.pop("blocked_on")
             task.meta["status"] = "ready" if approved else "blocked"
             task.meta["attempts"] = 0
             task.meta["rejections"] = 0
-            task.log(args.author, f"decision {doc.meta['status']}", f"{doc.id}: {note}")
+            task.log(args.author, f"{before_task} -> {task.status}", f"{doc.id}: {note}")
             task.write()
     print(f"{doc.id} {doc.meta['status']}")
 

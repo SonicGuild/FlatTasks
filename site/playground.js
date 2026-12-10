@@ -11,8 +11,8 @@
     "complexity", "depends_on", "attempts", "created_by", "created"];
   const MARK = "\n---\n\n## Comments\n";
   const TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-  const ENTRY = /^### (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) · (.+?) · (.+)$/;
-  const MOVE = /^(\w[\w ]*?) \((\w+) → (\w+)\)$/;
+  const ENTRY = /^### (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -\s+([^\[\]\s](?:[^\[\]]*[^\[\]\s])?)(?:\s+\[([^\[\]]+)\])?$/;
+  const MOVE = /^(\w+)\s*->\s*(\w+)$/;
   const EVENTS = ["checks failed", "merge conflict", "needs_human"];
 
   // ---- a small YAML reader, enough for front matter
@@ -128,11 +128,17 @@
     let current = null, last = "";
     for (const line of log.split("\n")) {
       if (/^### \d{4}-/.test(line)) {
+        if (/[^\x00-\x7F]/.test(line)) {
+          problems.push(`Comment heading must use only ASCII characters ("-" and "->"): ${line}`);
+          continue;
+        }
         const m = ENTRY.exec(line);
-        if (!m) { problems.push(`Comment heading is not "### <timestamp> · <author> · <kind>": ${line}`); continue; }
+        if (!m) { problems.push(`Comment heading is not "### <timestamp> - <author> [<prev_state> -> <new_state>]": ${line}`); continue; }
         if (m[1] < last) problems.push(`The entry at ${m[1]} is earlier than the one before it: the log is in time order.`);
         last = m[1];
-        current = { when: m[1], author: m[2], kind: m[3], text: [] };
+        const kind = (m[3] || "").trim();
+        if (kind.includes("->") && !MOVE.test(kind)) problems.push(`Invalid state transition "[${kind}]" in comment heading: ${line}`);
+        current = { when: m[1], author: m[2], kind, text: [] };
         entries.push(current);
       } else if (current) {
         current.text.push(line);
@@ -171,12 +177,12 @@
     for (const e of entries) {
       const m = MOVE.exec(e.kind);
       if (m) {
-        if (!STATUSES.includes(m[2]) || !STATUSES.includes(m[3])) problems.push(`Unknown status in "${e.kind}".`);
-        expected = m[3];
+        if (!STATUSES.includes(m[1]) || !STATUSES.includes(m[2])) problems.push(`Unknown status in "[${e.kind}]".`);
+        expected = m[2];
       } else if (EVENTS.includes(e.kind) || e.kind.startsWith("decision ")) {
         expected = null;
       }
-      if (!e.text) problems.push(`The ${e.kind} entry at ${e.when} has no text. Every entry says something a later reader needs.`);
+      if (!e.text) problems.push(`The ${e.kind || "comment"} entry at ${e.when} has no text. Every entry says something a later reader needs.`);
     }
     if (expected && meta.status !== expected && !(expected === "ready" && meta.status === "in_progress")) {
       problems.push(`\`status\` is ${meta.status}, but the last move in the log went to ${expected}. Status is set by recording an outcome, never by hand.`);
@@ -248,19 +254,19 @@ Persist notes on the device (REQ-NOTE-001).
 
 ## Comments
 
-### 2026-12-02T09:50:12Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added src/db/migrations/0001-notes.sql and src/storage/notes.ts. Ran npm test.
 
-### 2026-12-02T09:50:31Z · coordinator · checks
+### 2026-12-02T09:50:31Z - coordinator [checks]
 
 Passed: typecheck passed in 6s, unit passed in 11s.
 
-### 2026-12-02T10:15:47Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
 Matches the criteria. Fixed one nit myself: list() sorted by created, not updated.
 
-### 2026-12-02T10:40:33Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+### 2026-12-02T10:40:33Z - acceptance (claude/claude-opus-5-5) [acceptance -> done]
 
 Created two notes in a fresh folder, restarted, both listed newest first.
 `,
@@ -300,11 +306,11 @@ Let a person rename a note in place from the note list.
 
 ## Comments
 
-### 2026-12-08T18:02:55Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-08T18:02:55Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added rename.ts and wired it into NoteList. Ran npm test.
 
-### 2026-12-08T18:20:31Z · code-reviewer (agy/gemini-4-carbon) · reject (review → ready)
+### 2026-12-08T18:20:31Z - code-reviewer (agy/gemini-4-carbon) [review -> ready]
 
 1. A title of only spaces is accepted (rename.ts:31). Criterion 2 says empty titles are refused.
 2. Escape leaves the input focused (rename.ts:48). Blur on Escape.
@@ -334,7 +340,7 @@ Fixed it.
 
 ## Comments
 
-### 2026-12-08T18:02:55Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-08T18:02:55Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Done.
 `,

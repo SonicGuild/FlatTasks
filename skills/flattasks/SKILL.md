@@ -20,10 +20,7 @@ Change the board only through a tool that applies outcomes under the lock. **Nev
 `status`, `attempts`, `rejections`, `checks`, `branch` or `blocked_on` by hand, and never
 rewrite or delete a comment.**
 
-- If the repo has a `guild.yaml` and `guild` is on the PATH, use `guild ticket ...` (same
-  verbs as below; `guild decision request` for decisions). Its coordinator runs checks and
-  lands work, so let it.
-- Otherwise use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`). If `ft` is not
+- Use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`). If `ft` is not
   installed, run the bundled `scripts/ft.py`:
 
   ```sh
@@ -53,7 +50,7 @@ depends_on, spec_refs, touches, criteria, attempts, ...
 
 ## Comments
 
-### 2026-12-09T18:30:05Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-09T18:30:05Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 ...
 ```

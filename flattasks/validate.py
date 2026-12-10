@@ -11,10 +11,12 @@ import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from .board import FILE_RE, GATES, MARK as COMMENTS_MARK, merge
+from .board import FILE_RE, GATES, MARK as COMMENTS_MARK, STATUSES, merge
 
-ENTRY_RE = re.compile(r"^### (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) · (.+?) · (.+)$")
-MOVE_RE = re.compile(r"^(\w[\w ]*?) \((\w+) → (\w+)\)$")
+ENTRY_RE = re.compile(
+    r"^### (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -\s+([^\[\]\s](?:[^\[\]]*[^\[\]\s])?)(?:\s+\[([^\[\]]+)\])?$"
+)
+MOVE_RE = re.compile(r"^(\w+)\s*->\s*(\w+)$")
 
 
 def schema_dir() -> Path:
@@ -70,14 +72,24 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
         entries, last = [], ""
         for line in log.splitlines():
             if re.match(r"^### \d{4}-", line):
+                if not line.isascii():
+                    fail(path, f"comment heading must use only ASCII characters: {line!r}")
+                    continue
                 match = ENTRY_RE.match(line)
                 if not match:
-                    fail(path, f"comment heading is not '### <timestamp> · <author> · <kind>': {line!r}")
+                    fail(
+                        path,
+                        f"comment heading is not '### <timestamp> - <author> [<prev_state> -> <new_state>]': {line!r}",
+                    )
                     continue
                 if match[1] < last:
                     fail(path, f"comment at {match[1]} is earlier than the one before it")
                 last = match[1]
-                entries.append((match[1], match[2], match[3]))
+                tag = (match[3] or "").strip()
+                if "->" in tag and not MOVE_RE.match(tag):
+                    fail(path, f"invalid state transition [{tag}] in comment heading: {line!r}")
+                    continue
+                entries.append((match[1], match[2], tag))
         return meta, body.strip(), entries
 
     def load_milestones(v: dict[str, Draft202012Validator], path: Path) -> set[int]:
@@ -185,10 +197,12 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
             if meta.get("milestone") is not None and meta["milestone"] not in known_ms:
                 fail(path, f"milestone {meta['milestone']} is not in {ms_file}")
             expected = None
-            for _, _, kind in entries:
-                if move := MOVE_RE.match(kind):
-                    expected = move[3]
-                elif kind in ("checks failed", "merge conflict", "needs_human") or kind.startswith("decision "):
+            for _, _, tag in entries:
+                if move := MOVE_RE.match(tag):
+                    if move[1] not in STATUSES or move[2] not in STATUSES:
+                        fail(path, f"unknown status in transition [{tag}]")
+                    expected = move[2]
+                elif tag in ("checks failed", "merge conflict", "needs_human") or tag.startswith("decision "):
                     expected = None
             status = meta.get("status")
             if expected and status != expected and not (expected == "ready" and status == "in_progress"):

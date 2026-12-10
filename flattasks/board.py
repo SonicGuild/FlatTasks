@@ -112,8 +112,9 @@ class Doc:
         scratch.write_text(f"---\n{front}\n---\n\n{self.body}\n{MARK}{tail}", encoding="utf-8")
         os.replace(scratch, self.path)
 
-    def log(self, author: str, kind: str, text: str) -> None:
-        entry = f"### {now()} · {author} · {kind}\n\n{text.strip()}"
+    def log(self, author: str, tag: str, text: str) -> None:
+        suffix = f" [{tag}]" if tag and tag != "comment" else ""
+        entry = f"### {now()} - {author}{suffix}\n\n{text.strip()}"
         self.comments = f"{self.comments}\n\n{entry}".strip()
 
     @property
@@ -254,7 +255,7 @@ class Board:
                 raise BoardError(f"cannot {verb} {doc.id}: it is {doc.status}, expected one of {', '.join(sorted(allowed))}")
             before = doc.status
             doc.meta["status"] = target(doc)
-            doc.log(author, f"{verb} ({before} → {doc.status})", text)
+            doc.log(author, f"{before} -> {doc.status}", text)
             doc.write()
         return doc
 

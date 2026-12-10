@@ -95,20 +95,20 @@ schema, so keep the table narrow.
 
 ## Comments
 
-### 2026-12-02T09:50:12Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0001-notes.sql` and `src/storage/notes.ts`. Tests cover each
 call, including a restart. Ran `npm run typecheck` and `npm test`.
 
-### 2026-12-02T09:50:31Z · coordinator · checks
+### 2026-12-02T09:50:31Z - coordinator [checks]
 
 Passed: typecheck passed in 6s, unit passed in 11s.
 
-### 2026-12-02T10:15:47Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
 Matches the criteria. Fixed one nit myself: `list()` sorted by `created`, not `updated`.
 
-### 2026-12-02T10:40:33Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+### 2026-12-02T10:40:33Z - acceptance (claude/claude-opus-5-5) [acceptance -> done]
 
 Created two notes in a fresh folder, restarted, both listed newest first.
 ```
@@ -128,7 +128,7 @@ git show <commit>                                  # the code and the task chang
 git blame src/storage/notes.ts                     # a line -> its commit -> its task id -> why
 ```
 
-The comment log is append-only, and every move is recorded as `verb (from → to)`, so the
+The comment log is append-only, and every move is recorded in ASCII as `[from -> to]`, so the
 whole review trail survives: the rejections, the fixes, the checks that failed and the output
 they printed. A cancelled task says why it was dropped, so the idea is not proposed again
 without that context. Authors are recorded as `role (runner/model)`, so you can see which model
@@ -219,7 +219,7 @@ grep -h '^status:' tasks/*/*/*.md | sort | uniq -c          # the board at a gla
 grep -l '^status: ready' tasks/*/*/*.md                      # candidates to run
 grep -l '^owner: code-reviewer' tasks/*/*/*.md               # one role's queue
 grep -l '^status: needs_human' tasks/*/*/*.md                # waiting on you
-grep -E '^### .* \(.* → .*\)$' tasks/*/*/*.md                # every status change, everywhere
+grep -E '^### .* \[.* -> .*\]$' tasks/*/*/*.md               # every status change, everywhere
 git log --since=yesterday --stat -- tasks/                   # what moved since yesterday
 ```
 

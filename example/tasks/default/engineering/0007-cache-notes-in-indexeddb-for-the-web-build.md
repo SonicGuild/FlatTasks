@@ -33,7 +33,7 @@ interface as `src/storage/notes.ts`.
 
 ## Comments
 
-### 2026-12-04T09:30:18Z · guildmaster (codex/gpt-6.2-sol) · cancel (ready → cancelled)
+### 2026-12-04T09:30:18Z - guildmaster (codex/gpt-6.2-sol) [ready -> cancelled]
 
 Not needed: the web build now runs the same SQLite code through sqlite-wasm with OPFS
 storage, so `src/storage/notes.ts` works unchanged and ENG-0001's tests cover it. A second

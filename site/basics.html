@@ -165,7 +165,7 @@ to end now:</p>
 <pre><code>ft comment ENG-0008 -m "Editing state lives in src/ui/note-list/rename.ts; the list
 re-renders from storage after save, so no local title copy is kept."</code></pre>
 
-<pre><code>### 2026-12-10T09:41:12Z · engineer (claude/claude-sonnet-5-5) · comment
+<pre><code>### 2026-12-10T09:41:12Z - engineer (claude/claude-sonnet-5-5)
 
 Editing state lives in src/ui/note-list/rename.ts; the list
 re-renders from storage after save, so no local title copy is kept.</code></pre>
@@ -184,7 +184,7 @@ rename.test.ts cover Enter, Escape and an empty title. Ran npm test."</code></pr
 <p>The board, not the agent, decides where the task goes next: <code>code</code> tasks pass a
 <code>review</code> gate and then <code>acceptance</code>, so it moves to <code>review</code>:</p>
 
-<pre><code>### 2026-12-10T10:02:55Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+<pre><code>### 2026-12-10T10:02:55Z - engineer (claude/claude-sonnet-5-5) [in_progress -&gt; review]
 
 Added rename.ts and wired it into NoteList. Tests in rename.test.ts
 cover Enter, Escape and an empty title. Ran npm test.</code></pre>
@@ -199,7 +199,7 @@ cover Enter, Escape and an empty title. Ran npm test.</code></pre>
 <p>The reviewer, a different role and often a different model, finds a problem. A rejection
 lists each defect, where it is, and what done looks like:</p>
 
-<pre><code>### 2026-12-10T10:20:31Z · code-reviewer (agy/gemini-4-carbon) · reject (review → ready)
+<pre><code>### 2026-12-10T10:20:31Z - code-reviewer (agy/gemini-4-carbon) [review -&gt; ready]
 
 1. A title of only spaces is accepted (rename.ts:31 checks length,
    not trimmed length). Criterion 2 says empty titles are refused.
@@ -218,7 +218,7 @@ goes to the planner instead of looping forever.</p>
 and has everything: the brief, its own earlier note, what it submitted, and a numbered list of
 exactly what to fix. It fixes both, submits again, and the log grows:</p>
 
-<pre><code>### 2026-12-10T11:05:09Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+<pre><code>### 2026-12-10T11:05:09Z - engineer (claude/claude-sonnet-5-5) [in_progress -&gt; review]
 
 Fixed both review points: rename.ts:31 now trims before checking,
 with a test for a spaces-only title; Escape blurs the input
@@ -228,11 +228,11 @@ with a test for a spaces-only title; Escape blurs the input
 <section class="step">
 <h3 id="accept">Pass the gates</h3>
 
-<pre><code>### 2026-12-10T11:18:40Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+<pre><code>### 2026-12-10T11:18:40Z - code-reviewer (agy/gemini-4-carbon) [review -&gt; acceptance]
 
 Both defects fixed and tested.
 
-### 2026-12-10T11:40:02Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+### 2026-12-10T11:40:02Z - acceptance (claude/claude-opus-5-5) [acceptance -&gt; done]
 
 Renamed a note from the list in the built app; Enter saved,
 Escape cancelled, an empty and a spaces-only title were refused.</code></pre>

@@ -145,38 +145,40 @@ into this checklist form.
 
 ### 3.3 Comment log
 
-The log is append-only. An entry MUST NOT be edited or removed once written. Each entry is:
+The log is append-only. An entry MUST NOT be edited or removed once written. Each entry uses a
+pure-ASCII `###` heading followed by markdown text:
 
 ```text
-### <timestamp> · <author> · <kind>
+### <timestamp> - <author> [<prev_state> -> <new_state>]
 
 <markdown text>
 ```
 
-- The separator is ` · ` (space, U+00B7 MIDDLE DOT, space).
+- The heading uses only ASCII characters: ` - ` (space, hyphen-minus, space) separates the
+  timestamp and author, and ` -> ` separates the states inside `[...]`.
 - `<timestamp>` is UTC, `YYYY-MM-DDTHH:MM:SSZ`.
 - `<author>` is `human`, `coordinator`, `template`, or for an agent
   `<role> (<runner>/<model>)`, for example `engineer (claude/claude-sonnet-5-5)`. Naming the
   model makes the record auditable: you can see which model wrote, reviewed and passed each
   change.
-- `<kind>` is one of:
-  - an outcome that moved the task: `<verb> (<from> → <to>)`, e.g. `reject (review → ready)`.
-    The arrow is U+2192.
-  - `comment`, `set`, `edit`: no status change.
-  - a coordinator event: `checks`, `checks failed`, `merge conflict`, `needs_human`,
-    `decision approved`, `decision rejected`. These can change the status too, but carry no
-    arrow: the entry before them shows where the task was.
+- The optional bracketed suffix at the end of the heading records what happened:
+  - `[<prev_state> -> <new_state>]` whenever the entry changes the document's status, e.g.
+    `[in_progress -> review]`, `[review -> ready]`, `[review -> done]`,
+    `[in_progress -> needs_human]`, `[needs_human -> ready]`.
+  - omitted on a plain `comment` that does not change status (`### <timestamp> - <author>`).
+  - `[<event>]` for a non-moving event such as `[checks]`, `[set]`, `[edit]` or
+    `[merge conflict]`.
 - Entries are separated by one blank line and appear in time order.
 - A line is an entry heading only if it matches the form above (it starts `### ` and a
   timestamp). Agents often structure long comments with their own `### For QA to verify`
   headings; those are part of the comment's text. Writers SHOULD use `####` or lower inside
   comments to keep the log easy to scan.
 
-Because the `(<from> → <to>)` suffix is regular, the full status history of a task can be
+Because `[<prev_state> -> <new_state>]` is regular, the full status history of a task can be
 recovered from the log alone:
 
 ```sh
-grep -E '^### .* · .* \(.* → .*\)$' tasks/default/engineering/0001-*.md
+grep -E '^### .* \[.* -> .*\]$' tasks/default/engineering/0001-*.md
 ```
 
 ## 4. Lifecycle

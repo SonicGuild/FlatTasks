@@ -102,6 +102,25 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     errors, num_tasks, num_decisions = validate_board(tmp_path)
     assert errors == [] and num_tasks == 2 and num_decisions == 1
 
+    eng1_text = Board(tmp_path).get("ENG-0001").path.read_text(encoding="utf-8")
+    headings = [line for line in eng1_text.splitlines() if line.startswith("### ")]
+    assert all(line.isascii() for line in headings)
+    assert any(line.endswith("- engineer (claude/claude-sonnet-5-5)") for line in headings)
+    assert any(line.endswith("- engineer (claude/claude-sonnet-5-5) [in_progress -> review]") for line in headings)
+    assert any(line.endswith("- code-reviewer (agy/gemini-4-carbon) [review -> ready]") for line in headings)
+    assert any(line.endswith("- acceptance [acceptance -> done]") for line in headings)
+
+    eng2 = Board(tmp_path).get("ENG-0002")
+    eng2_text = eng2.path.read_text(encoding="utf-8")
+    assert "[in_progress -> needs_human]" in eng2_text
+    assert "[needs_human -> ready]" in eng2_text
+
+    # Non-ASCII comment headings must be rejected by the validator
+    bad = eng2_text.replace(" - human [needs_human -> ready]", " · human · unblock (needs_human → ready)")
+    eng2.path.write_text(bad, encoding="utf-8")
+    bad_errors, _, _ = validate_board(tmp_path)
+    assert any("ASCII" in err for err in bad_errors)
+
 
 def test_multi_project_init_and_default_catchall(tmp_path: Path):
     assert run_ft(tmp_path, "init", "--project", "Backend API", "--prefix", "BE") == 0

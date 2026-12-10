@@ -46,24 +46,24 @@ tags and search indexes get their own migrations.
 
 ## Comments
 
-### 2026-12-02T09:50:12Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-02T09:50:12Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0001-notes.sql` (the `notes` table) and `src/storage/notes.ts` with
 create, get, list, update and delete. Tests in `src/storage/notes.test.ts` cover each call,
 including a restart (closing and reopening the database file). Ran `npm run typecheck` and
 `npm test`.
 
-### 2026-12-02T09:50:31Z · coordinator · checks
+### 2026-12-02T09:50:31Z - coordinator [checks]
 
 Passed: typecheck passed in 6s, unit passed in 11s.
 
-### 2026-12-02T10:15:47Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
 Matches the criteria. Fixed one nit myself rather than send it back: `list()` sorted by
 `created` while the UI expects most recently `updated` first (`src/storage/notes.ts:42`).
 Re-ran the unit tests after the change.
 
-### 2026-12-02T10:40:33Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+### 2026-12-02T10:40:33Z - acceptance (claude/claude-opus-5-5) [acceptance -> done]
 
 Checked all three criteria. Created two notes in a fresh app data folder, restarted the app,
 and both were listed, newest first. The migration is numbered and applies on an empty file.

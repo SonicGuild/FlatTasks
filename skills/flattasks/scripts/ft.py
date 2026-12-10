@@ -130,8 +130,9 @@ class Doc:
         scratch.write_text(f"---\n{front}\n---\n\n{self.body}\n{MARK}{tail}", encoding="utf-8")
         os.replace(scratch, self.path)  # readers never see half a file
 
-    def log(self, author: str, kind: str, text: str) -> None:
-        entry = f"### {now()} · {author} · {kind}\n\n{text.strip()}"
+    def log(self, author: str, tag: str, text: str) -> None:
+        suffix = f" [{tag}]" if tag and tag != "comment" else ""
+        entry = f"### {now()} - {author}{suffix}\n\n{text.strip()}"
         self.comments = f"{self.comments}\n\n{entry}".strip()
 
     @property
@@ -302,7 +303,7 @@ class Board:
                 raise BoardError(f"cannot {verb} {doc.id}: it is {doc.status}, expected one of {', '.join(sorted(allowed))}")
             before = doc.status
             doc.meta["status"] = target(doc)
-            doc.log(author, f"{verb} ({before} → {doc.status})", text)
+            doc.log(author, f"{before} -> {doc.status}", text)
             doc.write()
         return doc
 
@@ -568,9 +569,10 @@ def cmd_decision(board: Board, args) -> None:
         for doc in tasks:
             if doc.status in CLOSED:
                 continue
+            before = doc.status
             doc.meta["status"] = "needs_human"
             doc.meta["blocked_on"] = dec_id
-            doc.log(args.author, "needs_human", f"Waiting on human decision {dec_id}: {args.title}")
+            doc.log(args.author, f"{before} -> needs_human", f"Waiting on human decision {dec_id}: {args.title}")
             doc.write()
     print(f"{dec_id}  {path.relative_to(board.root)}")
 
@@ -584,18 +586,20 @@ def cmd_resolve(board: Board, args) -> None:
             raise BoardError(f"no decision {args.id}")
         if doc.meta["status"] != "pending":
             raise BoardError(f"{doc.id} is already {doc.meta['status']}")
+        before_dec = doc.meta["status"]
         doc.meta["status"] = "approved" if approved else "rejected"
-        doc.log(args.author, doc.meta["status"], note)
+        doc.log(args.author, f"{before_dec} -> {doc.meta['status']}", note)
         doc.write()
         for task_id in doc.meta.get("blocks") or []:
             task = board.get(task_id)
             if task.meta.get("blocked_on") != doc.id or task.status != "needs_human":
                 continue
+            before_task = task.status
             task.meta.pop("blocked_on")
             task.meta["status"] = "ready" if approved else "blocked"
             task.meta["attempts"] = 0
             task.meta["rejections"] = 0
-            task.log(args.author, f"decision {doc.meta['status']}", f"{doc.id}: {note}")
+            task.log(args.author, f"{before_task} -> {task.status}", f"{doc.id}: {note}")
             task.write()
     print(f"{doc.id} {doc.meta['status']}")
 

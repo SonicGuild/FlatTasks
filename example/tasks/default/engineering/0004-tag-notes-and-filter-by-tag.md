@@ -47,11 +47,11 @@ with add, remove, list and filter. Keep it out of `src/storage/notes.ts`.
 
 ## Comments
 
-### 2026-12-09T17:48:20Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+### 2026-12-09T17:48:20Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
 
 Added `src/db/migrations/0003-tags.sql` and `src/tags/index.ts` with tests.
 
-### 2026-12-09T17:48:51Z · coordinator · checks failed
+### 2026-12-09T17:48:51Z - coordinator [review -> ready]
 
 typecheck passed in 6s, unit FAILED (exit 1) in 13s. No reviewer ran. The work is kept on branch `guild/20261209T172210Z-ENG-0004-engineer`, not on main. Output of `unit` (`exit 1`):
 
