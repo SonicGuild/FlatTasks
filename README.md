@@ -15,14 +15,14 @@ and a message bus.
    and git: a lock file, atomic renames, a small state machine, and path reservations. No server,
    database, queue, plugin or MCP tool.
 
-This repo defines the format and ships the `ft` CLI (`flattasks` on PyPI).
+This repo defines the format and ships the `ft` CLI (`flat-tasks` on PyPI).
 [Sonic Guild](https://sonicguild.ai) (`guild/tickets.py`, where tasks are called *tickets*) is
 the multi-agent coordinator built on top of it.
 
 | | |
 |---|---|
 | [SPEC.md](SPEC.md) | The exact format: single- and multi-project layouts, file anatomy, lifecycle, outcomes, locking, commits |
-| [flattasks/](flattasks/) | The `flattasks` Python package (`ft` CLI + schema validator, published to PyPI) |
+| [flattasks/](flattasks/) | The `flat-tasks` Python package (`ft` CLI + schema validator, published to PyPI) |
 | [schema/](schema/) | JSON Schemas for task, project, decision, message, milestone and config files |
 | [skills/flattasks/](skills/flattasks/SKILL.md) | An agent skill for working a board, with `ft.py`, a one-file CLI that applies outcomes under the lock |
 | [tasks/issues/](tasks/issues/README.md) | This repository's own FlatTasks board: file issues and proposals for spec or schema changes via PR |
@@ -220,10 +220,10 @@ git log --since=yesterday --stat -- tasks/                   # what moved since 
 
 ## Installing & using `ft`
 
-Install the `ft` CLI from PyPI (`pip install flattasks` or `uv tool install flattasks`):
+Install the `ft` CLI from PyPI (`pip install flat-tasks` or `uv tool install flat-tasks`):
 
 ```sh
-uv tool install flattasks        # or: pip install flattasks
+uv tool install flat-tasks       # or: pip install flat-tasks
 ft init                          # scaffold tasks/, guild.yaml and .gitignore
 ft init --project Web --prefix WEB  # or scaffold a multi-project board
 ft next --role engineer          # list runnable tasks
@@ -304,12 +304,12 @@ deploy command `npx wrangler deploy`, and skip steps 2–4.
 
 [.github/workflows/workflow.yml](.github/workflows/workflow.yml) runs `pytest`, builds the sdist
 and wheel (`uv build`), checks metadata with `twine check`, smoke-tests the installed wheel, and
-publishes `flattasks` to PyPI when a `v*` tag is pushed, a GitHub Release is published, or the
+publishes `flat-tasks` to PyPI when a `v*` tag is pushed, a GitHub Release is published, or the
 workflow is dispatched manually with `publish: true`.
 
 1. **Configure PyPI Trusted Publishing (one time, no tokens to rotate):**
    At <https://pypi.org/manage/account/publishing/> add a new pending publisher:
-   - **PyPI Project Name:** `flattasks`
+   - **PyPI Project Name:** `flat-tasks`
    - **Owner:** `SonicGuild`
    - **Repository name:** `FlatTasks`
    - **Workflow name:** `workflow.yml`

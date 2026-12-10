@@ -1,4 +1,4 @@
-# Test, build and publish `flattasks` (the `ft` CLI) to PyPI.
+# Test, build and publish `flat-tasks` (the `ft` CLI) to PyPI.
 #
 # Runs tests and verifies wheel installation on every push and pull request.
 # Publishes to PyPI when:
@@ -9,7 +9,7 @@
 # PyPI authentication (either method works automatically):
 #   1. Trusted Publishing / OIDC (recommended, no secrets needed):
 #      At https://pypi.org/manage/account/publishing/ add a pending publisher:
-#        PyPI Project Name: flattasks
+#        PyPI Project Name: flat-tasks
 #        Owner:             SonicGuild
 #        Repository name:   FlatTasks
 #        Workflow name:     workflow.yml
@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/flattasks
+      url: https://pypi.org/p/flat-tasks
     permissions:
       id-token: write
       contents: read

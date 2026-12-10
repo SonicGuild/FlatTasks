@@ -1,5 +1,5 @@
 [project]
-name = "flattasks"
+name = "flat-tasks"
 dynamic = ["version"]
 description = "Simple task tracking built for AI — plain markdown task files in your repository"
 readme = "README.md"
@@ -31,6 +31,7 @@ dependencies = [
 
 [project.scripts]
 ft = "flattasks.cli:main"
+flat-tasks = "flattasks.cli:main"
 flattasks = "flattasks.cli:main"
 
 [project.urls]
