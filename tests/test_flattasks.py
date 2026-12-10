@@ -105,7 +105,10 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     eng1_text = Board(tmp_path).get("ENG-0001").path.read_text(encoding="utf-8")
     headings = [line for line in eng1_text.splitlines() if line.startswith("### ")]
     assert all(line.isascii() for line in headings)
+    # Non-transition entries (comment, set) omit square brackets; ft set emits a yaml block below H3
     assert any(line.endswith("- engineer (claude/claude-sonnet-5-5)") for line in headings)
+    assert not any("[set]" in line or "[comment]" in line for line in headings)
+    assert "```yaml\nset:\n  priority: 1\n```" in eng1_text
     assert any(line.endswith("- engineer (claude/claude-sonnet-5-5) [in_progress -> review]") for line in headings)
     assert any(line.endswith("- code-reviewer (agy/gemini-4-carbon) [review -> ready]") for line in headings)
     assert any(line.endswith("- acceptance [acceptance -> done]") for line in headings)
@@ -120,6 +123,18 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     eng2.path.write_text(bad, encoding="utf-8")
     bad_errors, _, _ = validate_board(tmp_path)
     assert any("ASCII" in err for err in bad_errors)
+
+    # Square brackets without a transition must be rejected
+    no_trans = eng2_text.replace(" - human [needs_human -> ready]", " - human [checks]")
+    eng2.path.write_text(no_trans, encoding="utf-8")
+    no_trans_errors, _, _ = validate_board(tmp_path)
+    assert any("omit them when there is no transition" in err for err in no_trans_errors)
+
+    # Invalid YAML block directly under H3 must be rejected
+    bad_yaml = eng2_text.replace("DEC-0001: Go ahead", "```yaml\n- not-a-mapping\n```\n\nDEC-0001: Go ahead")
+    eng2.path.write_text(bad_yaml, encoding="utf-8")
+    yaml_errors, _, _ = validate_board(tmp_path)
+    assert any("YAML mapping" in err for err in yaml_errors)
 
 
 def test_multi_project_init_and_default_catchall(tmp_path: Path):

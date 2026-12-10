@@ -57,6 +57,6 @@ Checked criteria 1 and 2. Left 3 unchecked: the timing test passes locally in 41
 could not run it on the CI machine. The reviewer or acceptance should run
 `npm test -- search.perf` there and check it.
 
-### 2026-12-09T18:30:27Z - coordinator [checks]
+### 2026-12-09T18:30:27Z - coordinator
 
-Passed: typecheck passed in 6s, unit passed in 15s.
+Checks passed: typecheck passed in 6s, unit passed in 15s.

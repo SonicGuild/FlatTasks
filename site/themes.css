@@ -119,6 +119,9 @@
 .theme-guild .doc { color: var(--t-link); }
 .theme-guild .check-ok { color: var(--g-add); }
 .theme-guild .check-bad { color: var(--g-bad); font-weight: 600; }
+.theme-guild .comment-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .8rem; margin: .35rem 0 .55rem; padding: .45rem .7rem; background: var(--t-pre-bg); border: 1px solid var(--t-border); border-radius: 6px; font: 12px/1.55 Menlo, Monaco, Consolas, monospace; }
+.theme-guild .comment-facts dt { color: var(--t-muted); }
+.theme-guild .comment-facts dd { margin: 0; }
 @container (max-width: 30rem) { .theme-guild .facts { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .theme-guild .facts dd { margin-bottom: .5rem; } }
 
 /* ======================================================================== Trac */
@@ -198,6 +201,9 @@
 .theme-linear .ln-model { color: var(--t-muted); }
 .theme-linear .ln-when { margin-left: auto; color: var(--t-muted); }
 .theme-linear .ln-cbody { font-size: 13px; }
+.theme-linear .ln-cdata { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .15rem .7rem; margin: 0 0 .45rem; padding: .35rem .6rem; background: var(--t-pre-bg); border: 1px solid var(--t-border); border-radius: 6px; font: 11.5px/1.5 Menlo, Monaco, Consolas, monospace; }
+.theme-linear .ln-cdata dt { color: var(--t-muted); }
+.theme-linear .ln-cdata dd { margin: 0; }
 .theme-linear .ln-side { background: var(--ln-side); border-top: 1px solid var(--t-border); padding: 1rem 1rem 1.4rem; font-size: 12.5px; }
 @container (min-width: 36rem) { .theme-linear .ln-side { border-top: 0; border-left: 1px solid var(--t-border); } }
 .theme-linear .ln-side-h { color: var(--t-muted); font-size: 11.5px; font-weight: 500; margin: 1.1rem 0 .35rem; }
@@ -281,6 +287,10 @@
 .theme-github .gh-dots { margin-left: auto; color: var(--t-muted); letter-spacing: .1em; }
 .theme-github .gh-time { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: .2em; }
 .theme-github .gh-box-body { padding: 1rem; }
+.theme-github .gh-cdata { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .75rem; margin: 0 0 .65rem; padding: .45rem .7rem; background: var(--t-pre-bg); border: 1px solid var(--t-border); border-radius: 6px; font: 12px/1.5 Menlo, Monaco, Consolas, monospace; }
+.theme-github .gh-cdata:last-child { margin-bottom: 0; }
+.theme-github .gh-cdata dt { color: var(--t-muted); }
+.theme-github .gh-cdata dd { margin: 0; }
 .theme-github .gh-box-body .md h2 { font-size: 1.4em; font-weight: 600; }
 .theme-github .gh-event { position: relative; z-index: 1; display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem 3.1rem; color: var(--t-muted); font-size: 13.5px; }
 .theme-github .gh-event-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--gh-head); border: 2px solid var(--t-bg); color: var(--t-muted); }

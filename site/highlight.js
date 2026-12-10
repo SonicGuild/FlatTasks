@@ -72,7 +72,7 @@
   function yamlLine(out, line) {
     let m;
     if ((m = /^(\s*)(#.*)$/.exec(line))) { out.append(m[1], span("hl-comment", m[2])); return; }
-    if ((m = /^(\s*)(- )?([A-Za-z_][\w.\/-]*)(:)(.*)$/.exec(line))) {
+    if ((m = /^(\s*)(- )?((?:[A-Za-z_][\w.\/-]*|<[\w-]+>))(:)(.*)$/.exec(line))) {
       out.append(m[1]);
       if (m[2]) out.append(span("hl-punct", m[2]));
       out.append(span("hl-key", m[3]), span("hl-punct", m[4]));
@@ -102,8 +102,17 @@
 
   function markdownLine(out, line, state) {
     let m;
-    if (/^```/.test(line)) { state.fence = !state.fence; out.append(span("hl-punct", line)); return; }
-    if (state.fence) { out.append(span("hl-codeblock", line)); return; }
+    if ((m = /^```(\w*)\s*$/.exec(line))) {
+      state.fence = state.fence ? null : (m[1].toLowerCase() || "plain");
+      out.append(span("hl-punct", line));
+      return;
+    }
+    if (state.fence) {
+      if (state.fence === "yaml" || state.fence === "yml") yamlLine(out, line);
+      else if (state.fence === "sh" || state.fence === "bash" || state.fence === "shell") shellLine(out, line, null);
+      else out.append(span("hl-codeblock", line));
+      return;
+    }
     if ((m = ENTRY.exec(line))) { entryHeading(out, m); return; }
     if ((m = /^(#{1,6} )(.*)$/.exec(line))) {
       out.append(span("hl-hash", m[1]));

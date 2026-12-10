@@ -53,9 +53,14 @@ create, get, list, update and delete. Tests in `src/storage/notes.test.ts` cover
 including a restart (closing and reopening the database file). Ran `npm run typecheck` and
 `npm test`.
 
-### 2026-12-02T09:50:31Z - coordinator [checks]
+### 2026-12-02T09:50:31Z - coordinator
+```yaml
+checks:
+  typecheck: pass (6.1s)
+  unit: pass (11.4s)
+```
 
-Passed: typecheck passed in 6s, unit passed in 11s.
+All checks passed.
 
 ### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 

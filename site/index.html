@@ -216,9 +216,14 @@ task builds on this schema, so keep the table narrow.
 Added src/db/migrations/0001-notes.sql and src/storage/notes.ts.
 Tests cover each call, including a restart. Ran typecheck and tests.
 
-### 2026-12-02T09:50:31Z - coordinator [checks]
+### 2026-12-02T09:50:31Z - coordinator
+```yaml
+checks:
+  typecheck: pass (6.1s)
+  unit: pass (11.4s)
+```
 
-Passed: typecheck passed in 6s, unit passed in 11s.
+All checks passed.
 
 ### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
@@ -246,7 +251,8 @@ git log --grep BE-ENG-0001                                  # every commit made 
 git blame src/storage/notes.ts                              # a line → its commit → its task → why</code></pre>
 
 <p>Because the log only grows and every status change is written in ASCII as <code>[from -&gt;
-to]</code>, the full trail survives: the brief, each attempt, every rejection and the reasons
+to]</code> (omitted when status does not change, with an optional <code>yaml</code> block right
+under the heading for extra structured data), the full trail survives: the brief, each attempt, every rejection and the reasons
 for it, the test output from a failed check, the reviewer’s sign-off. A cancelled task records
 why it was dropped, so the same idea is not proposed again without that context.</p>
 

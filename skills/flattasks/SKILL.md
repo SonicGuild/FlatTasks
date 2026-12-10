@@ -105,6 +105,9 @@ Write for a reader who has only the task and the repo.
   yourself, say what and where.
 - **Block**: what stops you, what you tried, and what would unblock it.
 - **Comment** mid-task when you learn something your successor would otherwise rediscover.
+- Headings without a status transition omit `[...]` (`### <timestamp> - <author>`). To attach
+  extra structured data to any comment, place an optional ```` ```yaml ```` mapping block
+  directly below its `###` heading.
 - Use `####` or lower for headings inside a comment; `### <timestamp>` starts a new entry.
 
 ## Committing

@@ -385,7 +385,7 @@ def cmd_set(board: Board, args) -> None:
         if missing := [d for d in changes.get("depends_on") or [] if d not in known]:
             raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
         doc.meta.update(changes)
-        doc.log(args.author, "set", ", ".join(f"{k} = {v}" for k, v in changes.items()))
+        doc.log(args.author, "", "", data={"set": changes})
         doc.write()
 
 

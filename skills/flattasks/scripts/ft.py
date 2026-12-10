@@ -130,9 +130,19 @@ class Doc:
         scratch.write_text(f"---\n{front}\n---\n\n{self.body}\n{MARK}{tail}", encoding="utf-8")
         os.replace(scratch, self.path)  # readers never see half a file
 
-    def log(self, author: str, tag: str, text: str) -> None:
-        suffix = f" [{tag}]" if tag and tag != "comment" else ""
-        entry = f"### {now()} - {author}{suffix}\n\n{text.strip()}"
+    def log(self, author: str, tag: str, text: str, data: dict | None = None) -> None:
+        suffix = ""
+        if "->" in tag:
+            left, _, right = (s.strip() for s in tag.partition("->"))
+            if left and right and left != right:
+                suffix = f" [{left} -> {right}]"
+        lines = [f"### {now()} - {author}{suffix}"]
+        if data:
+            dumped = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=1000).strip()
+            lines.append(f"```yaml\n{dumped}\n```")
+        if text.strip():
+            lines.append(f"\n{text.strip()}")
+        entry = "\n".join(lines)
         self.comments = f"{self.comments}\n\n{entry}".strip()
 
     @property
@@ -551,7 +561,7 @@ def cmd_set(board: Board, args) -> None:
         if missing := [d for d in changes.get("depends_on") or [] if d not in known]:
             raise BoardError(f"depends_on names unknown tasks: {', '.join(missing)}")
         doc.meta.update(changes)
-        doc.log(args.author, "set", ", ".join(f"{k} = {v}" for k, v in changes.items()))
+        doc.log(args.author, "", "", data={"set": changes})
         doc.write()
 
 

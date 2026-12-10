@@ -69,9 +69,32 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
         body, _, log = rest.partition(COMMENTS_MARK)
         if not text.endswith("\n"):
             fail(path, "does not end with a newline")
+        def check_entry_yaml(entry_lines: list[str]) -> None:
+            idx = 0
+            while idx < len(entry_lines) and not entry_lines[idx].strip():
+                idx += 1
+            if idx >= len(entry_lines) or not re.match(r"^```ya?ml\s*$", entry_lines[idx], re.IGNORECASE):
+                return
+            end_idx = next((i for i in range(idx + 1, len(entry_lines)) if entry_lines[i].strip() == "```"), None)
+            if end_idx is None:
+                fail(path, "unclosed ```yaml block under comment heading")
+                return
+            raw_yaml = "\n".join(entry_lines[idx + 1 : end_idx])
+            try:
+                parsed = yaml.safe_load(raw_yaml) if raw_yaml.strip() else {}
+            except yaml.YAMLError as error:
+                fail(path, f"comment YAML block is not valid YAML: {error}")
+                return
+            if not isinstance(parsed, dict):
+                fail(path, "comment YAML block must be a YAML mapping")
+
         entries, last = [], ""
+        current_lines: list[str] | None = None
         for line in log.splitlines():
             if re.match(r"^### \d{4}-", line):
+                if current_lines is not None:
+                    check_entry_yaml(current_lines)
+                current_lines = []
                 if not line.isascii():
                     fail(path, f"comment heading must use only ASCII characters: {line!r}")
                     continue
@@ -79,17 +102,34 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                 if not match:
                     fail(
                         path,
-                        f"comment heading is not '### <timestamp> - <author> [<prev_state> -> <new_state>]': {line!r}",
+                        f"comment heading is not '### <timestamp> - <author>' or "
+                        f"'### <timestamp> - <author> [<prev_state> -> <new_state>]': {line!r}",
                     )
                     continue
                 if match[1] < last:
                     fail(path, f"comment at {match[1]} is earlier than the one before it")
                 last = match[1]
                 tag = (match[3] or "").strip()
-                if "->" in tag and not MOVE_RE.match(tag):
-                    fail(path, f"invalid state transition [{tag}] in comment heading: {line!r}")
-                    continue
+                if tag:
+                    move = MOVE_RE.match(tag)
+                    if not move:
+                        fail(
+                            path,
+                            "square brackets in comment heading are only for '[<prev_state> -> <new_state>]'; "
+                            f"omit them when there is no transition: {line!r}",
+                        )
+                        continue
+                    if move[1] == move[2]:
+                        fail(
+                            path,
+                            f"transition [{tag}] has identical states; omit square brackets when status does not change: {line!r}",
+                        )
+                        continue
                 entries.append((match[1], match[2], tag))
+            elif current_lines is not None:
+                current_lines.append(line)
+        if current_lines is not None:
+            check_entry_yaml(current_lines)
         return meta, body.strip(), entries
 
     def load_milestones(v: dict[str, Draft202012Validator], path: Path) -> set[int]:
@@ -202,8 +242,6 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                     if move[1] not in STATUSES or move[2] not in STATUSES:
                         fail(path, f"unknown status in transition [{tag}]")
                     expected = move[2]
-                elif tag in ("checks failed", "merge conflict", "needs_human") or tag.startswith("decision "):
-                    expected = None
             status = meta.get("status")
             if expected and status != expected and not (expected == "ready" and status == "in_progress"):
                 fail(path, f"status is {status} but the last move in the log went to {expected}")

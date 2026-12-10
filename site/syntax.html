@@ -225,9 +225,13 @@ form.</p>
 <h2 id="log">The comment log</h2>
 
 <p>The log is append-only. An entry MUST NOT be changed or removed once written. Each entry
-is a pure-ASCII <code>###</code> heading and a markdown body:</p>
+is a pure-ASCII <code>###</code> heading, an optional fenced <code>yaml</code> block directly
+below the heading for structured data, and a markdown body:</p>
 
 <pre><code>### &lt;timestamp&gt; - &lt;author&gt; [&lt;prev_state&gt; -&gt; &lt;new_state&gt;]
+```yaml
+&lt;key&gt;: &lt;value&gt;
+```
 
 &lt;text&gt;</code></pre>
 
@@ -237,17 +241,15 @@ is a pure-ASCII <code>###</code> heading and a markdown body:</p>
   <li><code>&lt;author&gt;</code> is <code>human</code>, <code>coordinator</code>, or an agent as
   <code>&lt;role&gt; (&lt;runner&gt;/&lt;model&gt;)</code>, e.g. <code>engineer
   (claude/claude-sonnet-5-5)</code>.</li>
-  <li>The optional bracketed suffix at the end of the heading records what happened:
-    <ul>
-      <li><code>[&lt;prev_state&gt; -&gt; &lt;new_state&gt;]</code> whenever the entry changes the
-      status, e.g. <code>[in_progress -&gt; review]</code>, <code>[review -&gt; ready]</code>,
-      <code>[in_progress -&gt; needs_human]</code>;</li>
-      <li>omitted on a plain comment that does not change status
-      (<code>### &lt;timestamp&gt; - &lt;author&gt;</code>);</li>
-      <li><code>[&lt;event&gt;]</code> for a non-moving event such as <code>[checks]</code>,
-      <code>[set]</code>, <code>[edit]</code> or <code>[merge conflict]</code>.</li>
-    </ul>
-  </li>
+  <li><code>[&lt;prev_state&gt; -&gt; &lt;new_state&gt;]</code> appears <strong>only</strong>
+  when the entry changes the status, e.g. <code>[in_progress -&gt; review]</code>,
+  <code>[review -&gt; ready]</code>, <code>[in_progress -&gt; needs_human]</code>. When there is
+  no status transition (a plain comment, a <code>set</code> update, passing checks), the square
+  brackets MUST be omitted: <code>### &lt;timestamp&gt; - &lt;author&gt;</code>.</li>
+  <li><strong>Optional structured data:</strong> A writer MAY place a fenced
+  <code>```yaml</code> block directly below the <code>###</code> heading (before the prose body)
+  to attach structured metadata to that entry (for example check results, commit/branch refs,
+  changed plan fields, or run metrics). When present, it MUST parse as a YAML mapping.</li>
   <li>Entries are in time order, separated by a blank line.</li>
   <li>A line is an entry heading only if it starts with <code>### </code> and a timestamp. A
   comment’s own headings are part of its text; writers SHOULD use <code>####</code> or lower for

@@ -3,7 +3,7 @@
 // site/editor.js (window.FlatEditor), which is checked in.
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
-import { yamlFrontmatter } from "@codemirror/lang-yaml";
+import { yamlFrontmatter, yamlLanguage } from "@codemirror/lang-yaml";
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
@@ -77,7 +77,7 @@ export function create(parent, { text = "", label = "Task file", onChange } = {}
         lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), highlightSpecialChars(), history(),
         drawSelection(), indentOnInput(), bracketMatching(), highlightSelectionMatches(), search({ top: true }),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-        yamlFrontmatter({ content: markdown() }),
+        yamlFrontmatter({ content: markdown({ codeLanguages: (info) => /^ya?ml$/i.test(info.trim()) ? yamlLanguage : null }) }),
         syntaxHighlighting(colors), flatTasks, theme, EditorView.lineWrapping,
         EditorState.tabSize.of(2),
         EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "false", autocapitalize: "off" }),

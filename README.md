@@ -57,7 +57,7 @@ so adding `backend/`, `mobile/` or `web/` later never changes folder depth; see
 One file per task: YAML front matter for the fields machines act on, a markdown body for the
 humans and agents, then an append-only log of everything that happened to it.
 
-```markdown
+````markdown
 ---
 id: ENG-0001
 title: Store notes in SQLite
@@ -100,9 +100,14 @@ schema, so keep the table narrow.
 Added `src/db/migrations/0001-notes.sql` and `src/storage/notes.ts`. Tests cover each
 call, including a restart. Ran `npm run typecheck` and `npm test`.
 
-### 2026-12-02T09:50:31Z - coordinator [checks]
+### 2026-12-02T09:50:31Z - coordinator
+```yaml
+checks:
+  typecheck: pass (6.1s)
+  unit: pass (11.4s)
+```
 
-Passed: typecheck passed in 6s, unit passed in 11s.
+All checks passed.
 
 ### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
@@ -111,7 +116,7 @@ Matches the criteria. Fixed one nit myself: `list()` sorted by `created`, not `u
 ### 2026-12-02T10:40:33Z - acceptance (claude/claude-opus-5-5) [acceptance -> done]
 
 Created two notes in a fresh folder, restarted, both listed newest first.
-```
+````
 
 The full file is [example/tasks/default/engineering/0001-store-notes-in-sqlite.md](example/tasks/default/engineering/0001-store-notes-in-sqlite.md).
 
@@ -128,7 +133,9 @@ git show <commit>                                  # the code and the task chang
 git blame src/storage/notes.ts                     # a line -> its commit -> its task id -> why
 ```
 
-The comment log is append-only, and every move is recorded in ASCII as `[from -> to]`, so the
+The comment log is append-only, and every move is recorded in ASCII as `[from -> to]` (omitted
+when status does not change, with an optional `yaml` block right under the `###` heading for
+extra structured data), so the
 whole review trail survives: the rejections, the fixes, the checks that failed and the output
 they printed. A cancelled task says why it was dropped, so the idea is not proposed again
 without that context. Authors are recorded as `role (runner/model)`, so you can see which model

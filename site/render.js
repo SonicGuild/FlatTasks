@@ -183,6 +183,24 @@
 
   // ---- one theme-neutral view of the task
 
+  function formatVal(v) {
+    if (v === null || v === undefined) return "null";
+    if (Array.isArray(v)) return v.map(formatVal).join(", ");
+    if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${k}: ${formatVal(x)}`).join(", ");
+    return String(v);
+  }
+
+  function dataRows(data) {
+    if (!data || typeof data !== "object") return [];
+    return Object.entries(data).map(([k, v]) => [k, formatVal(v)]);
+  }
+
+  function dataList(rows, cls) {
+    const dl = el("dl", cls);
+    for (const [k, v] of rows) add(dl, el("dt", "", k), el("dd", "", v));
+    return dl;
+  }
+
   function model(result) {
     const f = result.meta || {};
     const criteria = Array.isArray(f.criteria) ? f.criteria.filter((c) => c && typeof c === "object") : [];
@@ -195,7 +213,8 @@
     const entries = (result.entries || []).map((e) => {
       const kind = e.kind || "";
       const mv = /^(\w+)\s*->\s*(\w+)$/.exec(kind);
-      return { ...e, kind, who: person(e.author), from: mv && mv[1], to: mv && mv[2] };
+      const moved = Boolean(mv && mv[1] !== mv[2]);
+      return { ...e, kind, rows: dataRows(e.data), who: person(e.author), from: moved ? mv[1] : null, to: moved ? mv[2] : null };
     });
     const number = /-(\d+)$/.exec(String(f.id || ""));
     return {
@@ -273,8 +292,9 @@
     add(doc, el("hr"), el("h2", "", "Comments"));
     if (!t.entries.length) doc.append(el("p", "faint", "No comments yet."));
     for (const e of t.entries) {
-      doc.append(el("h3", "", `${e.when} - ${e.author}${e.kind ? ` [${e.kind}]` : ""}`));
-      markdown(e.text, doc);
+      doc.append(el("h3", "", `${e.when} - ${e.author}${e.from ? ` [${e.from} -> ${e.to}]` : ""}`));
+      if (e.rows.length) doc.append(dataList(e.rows, "comment-facts"));
+      if (e.text) markdown(e.text, doc);
     }
     into.append(...doc.childNodes);
   }
@@ -322,9 +342,8 @@
       add(head, el("span", "trac-cnum", `comment:${n + 1}`), "Changed ", time(e.when), " by ", el("span", "trac-author", e.who.name));
       change.append(head);
       const fields = el("ul", "trac-changes");
-      if (e.from && e.from !== e.to) fields.append(add(el("li"), el("strong", "", "Status"), " changed from ", el("em", "", human(e.from)), " to ", el("em", "", human(e.to))));
-      else if (e.kind === "set") fields.append(add(el("li"), el("strong", "", "Properties"), " changed"));
-      else if (e.kind && e.kind !== "comment" && !e.from) fields.append(add(el("li"), el("strong", "", title(e.kind))));
+      if (e.from) fields.append(add(el("li"), el("strong", "", "Status"), " changed from ", el("em", "", human(e.from)), " to ", el("em", "", human(e.to))));
+      for (const [k, v] of e.rows) fields.append(add(el("li"), el("strong", "", k), " ", el("code", "trac-mono", v)));
       if (e.who.detail) fields.append(add(el("li"), el("strong", "", "Agent"), " ", el("em", "", e.who.detail)));
       if (fields.childNodes.length) change.append(fields);
       if (e.text) change.append(md(e.text, "trac-wiki trac-comment"));
@@ -382,19 +401,19 @@
     const event = (who, ...parts) => add(el("li", "ln-event"), avatar(who.name, "xs"), el("b", "", who.name), " ", ...parts);
     feed.append(event(t.author, "created the issue", el("span", "ln-dot", " · "), time(t.created, true)));
     for (const e of t.entries) {
-      if (e.from && e.from !== e.to) {
+      if (e.from) {
         const [label] = LINEAR[e.to] || [title(e.to)];
         const [fromLabel] = LINEAR[e.from] || [title(e.from)];
         feed.append(add(el("li", "ln-event"), statusIcon(e.to), el("b", "", e.who.name), ` moved from ${fromLabel} to ${label}`,
           el("span", "ln-dot", " · "), time(e.when, true)));
-      } else if (e.kind && e.kind !== "comment" && !e.from) {
-        feed.append(event(e.who, e.kind === "set" ? "changed properties" : human(e.kind), el("span", "ln-dot", " · "), time(e.when, true)));
       }
-      if (e.text) {
+      if (e.text || e.rows.length) {
         const c = el("li", "ln-comment");
         const head = add(el("div", "ln-chead"), avatar(e.who.name, "sm"), el("b", "", e.who.name),
           e.who.model && el("span", "ln-model", e.who.model), time(e.when, true, "ln-when"));
-        c.append(head, md(e.text, "ln-cbody"));
+        c.append(head);
+        if (e.rows.length) c.append(dataList(e.rows, "ln-cdata"));
+        if (e.text) c.append(md(e.text, "ln-cbody"));
         feed.append(c);
       }
     }
@@ -463,15 +482,17 @@
     const main = el("div", "gh-main");
     main.append(ghBox(t.author, "opened", t.created, md(t.body), true));
     for (const e of t.entries) {
-      if (e.from && e.from !== e.to) {
+      if (e.from) {
         main.append(add(el("div", "gh-event"), add(el("span", "gh-event-icon"), ghStateIcon(e.to === "done" ? "done" : e.to === "cancelled" ? "notplanned" : "open")),
           add(el("span"), el("b", "gh-strong", e.who.name), " moved this from ", el("b", "gh-strong", title(e.from)), " to ",
             el("b", "gh-strong", title(e.to)), " ", time(e.when, false, "gh-muted"))));
-      } else if (e.kind && e.kind !== "comment" && !e.from) {
-        main.append(add(el("div", "gh-event"), add(el("span", "gh-event-icon gh-dot")),
-          add(el("span"), el("b", "gh-strong", e.who.name), ` ${e.kind === "set" ? "updated fields" : human(e.kind)} `, time(e.when, false, "gh-muted"))));
       }
-      if (e.text) main.append(ghBox(e.who, "commented", e.when, md(e.text)));
+      if (e.text || e.rows.length) {
+        const body = el("div");
+        if (e.rows.length) body.append(dataList(e.rows, "gh-cdata"));
+        if (e.text) body.append(md(e.text));
+        main.append(ghBox(e.who, "commented", e.when, body));
+      }
     }
 
     const side = el("aside", "gh-side");

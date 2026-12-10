@@ -146,13 +146,17 @@ into this checklist form.
 ### 3.3 Comment log
 
 The log is append-only. An entry MUST NOT be edited or removed once written. Each entry uses a
-pure-ASCII `###` heading followed by markdown text:
+pure-ASCII `###` heading, an optional fenced `yaml` metadata block directly below the heading,
+and markdown text:
 
-```text
+````markdown
 ### <timestamp> - <author> [<prev_state> -> <new_state>]
+```yaml
+<key>: <value>
+```
 
 <markdown text>
-```
+````
 
 - The heading uses only ASCII characters: ` - ` (space, hyphen-minus, space) separates the
   timestamp and author, and ` -> ` separates the states inside `[...]`.
@@ -161,13 +165,15 @@ pure-ASCII `###` heading followed by markdown text:
   `<role> (<runner>/<model>)`, for example `engineer (claude/claude-sonnet-5-5)`. Naming the
   model makes the record auditable: you can see which model wrote, reviewed and passed each
   change.
-- The optional bracketed suffix at the end of the heading records what happened:
-  - `[<prev_state> -> <new_state>]` whenever the entry changes the document's status, e.g.
-    `[in_progress -> review]`, `[review -> ready]`, `[review -> done]`,
-    `[in_progress -> needs_human]`, `[needs_human -> ready]`.
-  - omitted on a plain `comment` that does not change status (`### <timestamp> - <author>`).
-  - `[<event>]` for a non-moving event such as `[checks]`, `[set]`, `[edit]` or
-    `[merge conflict]`.
+- `[<prev_state> -> <new_state>]` is present **only** when the entry changes the document's
+  status (for example `[in_progress -> review]`, `[review -> ready]`, `[review -> done]`,
+  `[in_progress -> needs_human]`). When there is no status transition (such as a plain comment,
+  a `set` update, or passing `checks`), the square brackets MUST be omitted:
+  `### <timestamp> - <author>`.
+- **Optional structured data:** A writer MAY place a fenced ```` ```yaml ```` block directly
+  below the `###` heading (before the prose body) to attach structured metadata to that entry
+  (for example check timings, commit or branch refs, changed plan fields, or run metrics). When
+  present directly below the heading, it MUST parse as a YAML mapping.
 - Entries are separated by one blank line and appear in time order.
 - A line is an entry heading only if it matches the form above (it starts `### ` and a
   timestamp). Agents often structure long comments with their own `### For QA to verify`

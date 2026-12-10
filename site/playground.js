@@ -13,7 +13,6 @@
   const TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
   const ENTRY = /^### (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -\s+([^\[\]\s](?:[^\[\]]*[^\[\]\s])?)(?:\s+\[([^\[\]]+)\])?$/;
   const MOVE = /^(\w+)\s*->\s*(\w+)$/;
-  const EVENTS = ["checks failed", "merge conflict", "needs_human"];
 
   // ---- a small YAML reader, enough for front matter
 
@@ -133,18 +132,49 @@
           continue;
         }
         const m = ENTRY.exec(line);
-        if (!m) { problems.push(`Comment heading is not "### <timestamp> - <author> [<prev_state> -> <new_state>]": ${line}`); continue; }
+        if (!m) {
+          problems.push(`Comment heading is not "### <timestamp> - <author>" or "### <timestamp> - <author> [<prev_state> -> <new_state>]": ${line}`);
+          continue;
+        }
         if (m[1] < last) problems.push(`The entry at ${m[1]} is earlier than the one before it: the log is in time order.`);
         last = m[1];
         const kind = (m[3] || "").trim();
-        if (kind.includes("->") && !MOVE.test(kind)) problems.push(`Invalid state transition "[${kind}]" in comment heading: ${line}`);
-        current = { when: m[1], author: m[2], kind, text: [] };
+        if (kind) {
+          const mv = MOVE.exec(kind);
+          if (!mv) problems.push(`Square brackets in a comment heading are only for "[<prev_state> -> <new_state>]"; omit them when there is no transition: ${line}`);
+          else if (mv[1] === mv[2]) problems.push(`Transition "[${kind}]" has identical states; omit square brackets when status does not change.`);
+        }
+        current = { when: m[1], author: m[2], kind, data: null, rawLines: [], text: "" };
         entries.push(current);
       } else if (current) {
-        current.text.push(line);
+        current.rawLines.push(line);
       }
     }
-    entries.forEach((e) => { e.text = e.text.join("\n").trim(); });
+    for (const e of entries) {
+      const lines = e.rawLines;
+      let idx = 0;
+      while (idx < lines.length && !lines[idx].trim()) idx++;
+      if (idx < lines.length && /^```ya?ml\s*$/i.test(lines[idx])) {
+        let endIdx = -1;
+        for (let j = idx + 1; j < lines.length; j++) {
+          if (lines[j].trim() === "```") { endIdx = j; break; }
+        }
+        if (endIdx < 0) {
+          problems.push(`Unclosed \`\`\`yaml block under the comment heading at ${e.when}.`);
+          e.text = lines.slice(idx).join("\n").trim();
+        } else {
+          try {
+            e.data = readYaml(lines.slice(idx + 1, endIdx).join("\n"));
+          } catch (err) {
+            problems.push(`Comment YAML block at ${e.when}: ${err.message}`);
+          }
+          e.text = lines.slice(endIdx + 1).join("\n").trim();
+        }
+      } else {
+        e.text = lines.join("\n").trim();
+      }
+      delete e.rawLines;
+    }
 
     check(meta, body, entries, problems);
     return { meta, body, entries, problems };
@@ -176,13 +206,12 @@
     let expected = null;
     for (const e of entries) {
       const m = MOVE.exec(e.kind);
-      if (m) {
+      if (m && m[1] !== m[2]) {
         if (!STATUSES.includes(m[1]) || !STATUSES.includes(m[2])) problems.push(`Unknown status in "[${e.kind}]".`);
         expected = m[2];
-      } else if (EVENTS.includes(e.kind) || e.kind.startsWith("decision ")) {
-        expected = null;
       }
-      if (!e.text) problems.push(`The ${e.kind || "comment"} entry at ${e.when} has no text. Every entry says something a later reader needs.`);
+      const hasData = e.data && Object.keys(e.data).length > 0;
+      if (!e.text && !hasData) problems.push(`The entry at ${e.when} has no text or YAML block. Every entry says something a later reader needs.`);
     }
     if (expected && meta.status !== expected && !(expected === "ready" && meta.status === "in_progress")) {
       problems.push(`\`status\` is ${meta.status}, but the last move in the log went to ${expected}. Status is set by recording an outcome, never by hand.`);
@@ -258,9 +287,14 @@ Persist notes on the device (REQ-NOTE-001).
 
 Added src/db/migrations/0001-notes.sql and src/storage/notes.ts. Ran npm test.
 
-### 2026-12-02T09:50:31Z - coordinator [checks]
+### 2026-12-02T09:50:31Z - coordinator
+\`\`\`yaml
+checks:
+  typecheck: pass (6.1s)
+  unit: pass (11.4s)
+\`\`\`
 
-Passed: typecheck passed in 6s, unit passed in 11s.
+All checks passed.
 
 ### 2026-12-02T10:15:47Z - code-reviewer (agy/gemini-4-carbon) [review -> acceptance]
 
