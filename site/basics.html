@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FlatTasks: Basics</title>
-  <meta name="description" content="A walk through the life of one FlatTasks task: filed, claimed, submitted, rejected, fixed and accepted, with the file at each step.">
+  <meta name="description" content="Install the ft CLI from PyPI, initialize a board, and walk through the life of one FlatTasks task from filed to accepted.">
   <link rel="canonical" href="https://flat-tasks.com/basics">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -30,14 +30,46 @@
 
 <main>
 
-<p class="lede">This page follows one task from the moment it is filed to the moment it is
-accepted, showing what changes in the file at each step. For every rule, see
-<a href="syntax">Syntax</a>.</p>
+<p class="lede">Install the <code>ft</code> CLI, scaffold a board, and follow one task from the
+moment it is filed to the moment it is accepted, showing what changes in the file at each step.
+For every rule, see <a href="syntax">Syntax</a>.</p>
 
-<p>The commands below use <code>ft</code>, the small tool that ships with the
-<a href="skills/flattasks/SKILL.md">agent skill</a>. Sonic Guild’s <code>guild ticket</code>
-takes the same verbs. Any tool that follows the rules will do; what matters is the file it
-leaves behind.</p>
+<h2 id="install">Install the <code>ft</code> CLI</h2>
+
+<p>The <a href="https://pypi.org/project/flat-tasks/" target="_blank" rel="noopener"><code>flat-tasks</code></a>
+package on PyPI installs the <code>ft</code> command (Python 3.10+). Pick whichever Python tool
+you already use:</p>
+
+<pre><code>uv tool install flat-tasks          # recommended: isolated global CLI
+pipx install flat-tasks             # or with pipx
+pip install flat-tasks              # or into the active Python environment
+uvx --from flat-tasks ft --version  # or run once without installing</code></pre>
+
+<h3>Initialize a repository</h3>
+
+<p>Run <code>ft init</code> at the root of your git repository. It creates <code>tasks/</code>,
+<code>guild.yaml</code> (teams, ticket types and roles), <code>milestones.yaml</code>, and ignores
+lock and scratch files in <code>.gitignore</code>:</p>
+
+<pre><code>ft init                                       # single-project repo (tasks/&lt;team&gt;/)
+ft init --project Backend --prefix BE         # or a multi-project repo (tasks/backend/)
+ft init --project Web --prefix WEB            # add as many projects as the repo builds
+ft validate                                   # check every file against the JSON Schemas</code></pre>
+
+<h3>Set up your coding agents</h3>
+
+<p>Unzip the <a href="flattasks-skill.zip">agent skill</a> into your repo’s skills directory
+(<code>.claude/skills/flattasks/</code> or <code>.agents/skills/flattasks/</code>) so agents know
+the lifecycle and outcome rules. Pass an agent’s identity with <code>--as</code> (or set
+<code>FT_AUTHOR</code> once in its shell):</p>
+
+<pre><code>export FT_AUTHOR="engineer (claude/claude-sonnet-5-5)"</code></pre>
+
+<p>Sonic Guild’s <code>guild ticket</code> takes the same outcome verbs, and the skill also
+bundles a single-file <code>scripts/ft.py</code> fallback for machines without <code>ft</code>
+installed. Any tool that follows the rules will do; what matters is the file it leaves behind.</p>
+
+<h2 id="walkthrough">Walk through a task</h2>
 
 <div class="steps">
 
