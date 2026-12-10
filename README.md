@@ -15,12 +15,14 @@ and a message bus.
    and git: a lock file, atomic renames, a small state machine, and path reservations. No server,
    database, queue, plugin or MCP tool.
 
-This repo only describes the format. [Guild](../Guild) (`guild/tickets.py`, where tasks are
-called *tickets*) is the reference implementation.
+This repo defines the format and ships the `ft` CLI (`flattasks` on PyPI).
+[Sonic Guild](https://sonicguild.ai) (`guild/tickets.py`, where tasks are called *tickets*) is
+the multi-agent coordinator built on top of it.
 
 | | |
 |---|---|
 | [SPEC.md](SPEC.md) | The exact format: single- and multi-project layouts, file anatomy, lifecycle, outcomes, locking, commits |
+| [flattasks/](flattasks/) | The `flattasks` Python package (`ft` CLI + schema validator, published to PyPI) |
 | [schema/](schema/) | JSON Schemas for task, project, decision, message, milestone and config files |
 | [skills/flattasks/](skills/flattasks/SKILL.md) | An agent skill for working a board, with `ft.py`, a one-file CLI that applies outcomes under the lock |
 | [tasks/issues/](tasks/issues/README.md) | This repository's own FlatTasks board: file issues and proposals for spec or schema changes via PR |
@@ -216,32 +218,35 @@ grep -E '^### .* \(.* → .*\)$' tasks/*/*.md                  # every status ch
 git log --since=yesterday --stat -- tasks/                   # what moved since yesterday
 ```
 
-## Using it
+## Installing & using `ft`
 
-**With Guild.** `guild ticket new | submit | pass | reject | block | comment | check` and
-`guild decision request | approve | reject`. `guild serve` shows the board in a browser.
-Agents read [`skills/ticketing/SKILL.md`](../Guild/template/skills/ticketing/SKILL.md) before
-touching a task.
-
-**On your own.** Copy [`skills/flattasks/`](skills/flattasks/SKILL.md) into your agent's
-skills folder. Its `scripts/ft.py` implements every outcome (`new`, `start`, `submit`, `pass`,
-`reject`, `block`, `unblock`, `cancel`, `comment`, `check`, `set`, `decision`, `resolve`) plus
-`list` and `next`, with the same rules as Guild:
+Install the `ft` CLI from PyPI (`pip install flattasks` or `uv tool install flattasks`):
 
 ```sh
-uv run skills/flattasks/scripts/ft.py --root example next --role engineer
+uv tool install flattasks        # or: pip install flattasks
+ft init                          # scaffold tasks/, guild.yaml and .gitignore
+ft init --project Web --prefix WEB  # or scaffold a multi-project board
+ft next --role engineer          # list runnable tasks
+ft validate                      # validate every task, project and schema rule
 ```
 
-Or implement the format yourself: [SPEC.md](SPEC.md) gives the rules, and a writer needs a lock,
+**With the agent skill.** Copy [`skills/flattasks/`](skills/flattasks/SKILL.md) into your agent's
+skills folder (`.claude/skills/` or `.agents/skills/`). It teaches the workflow and also includes
+a standalone `scripts/ft.py` fallback when `ft` isn't installed globally.
+
+**With Sonic Guild.** `guild ticket new | submit | pass | reject | block | comment | check` and
+`guild decision request | approve | reject`. `guild serve` shows the board in a browser.
+
+**Implement it yourself.** [SPEC.md](SPEC.md) gives the rules, and a writer needs a lock,
 an atomic rename and the outcome table in §5. Don't let agents edit task files by hand: give
 them a command that applies an outcome, or an invalid status will get in eventually.
 
 **Validate a board:**
 
 ```sh
+ft validate example
+# or without installing:
 uv run --with pyyaml --with jsonschema tools/validate.py example
-# a Guild project, whose guild.yaml is merged over Guild's defaults:
-uv run --with pyyaml --with jsonschema tools/validate.py ../SonicDocs --defaults ../Guild/guild/defaults.yaml
 ```
 
 It checks every file against the schemas, then the rules that span files: ids match file names
@@ -294,6 +299,27 @@ What Cloudflare serves:
 Prefer Cloudflare's own Git integration to GitHub Actions? Connect the repo under
 *Workers & Pages › Create › Import a repository* with build command `tools/build_site.sh` and
 deploy command `npx wrangler deploy`, and skip steps 2–4.
+
+## Publishing to PyPI
+
+[.github/workflows/workflow.yml](.github/workflows/workflow.yml) runs `pytest`, builds the sdist
+and wheel (`uv build`), checks metadata with `twine check`, smoke-tests the installed wheel, and
+publishes `flattasks` to PyPI when a `v*` tag is pushed, a GitHub Release is published, or the
+workflow is dispatched manually with `publish: true`.
+
+1. **Configure PyPI Trusted Publishing (one time, no tokens to rotate):**
+   At <https://pypi.org/manage/account/publishing/> add a new pending publisher:
+   - **PyPI Project Name:** `flattasks`
+   - **Owner:** `SonicGuild`
+   - **Repository name:** `FlatTasks`
+   - **Workflow name:** `workflow.yml`
+   - **Environment name:** `pypi`
+   *(Alternatively, add a `PYPI_API_TOKEN` secret in GitHub repository settings.)*
+2. **Release a version:** bump `__version__` in [`flattasks/__init__.py`](flattasks/__init__.py),
+   commit, and push a tag:
+   ```sh
+   git tag v1.0.0 && git push origin v1.0.0
+   ```
 
 ## Trade-offs
 

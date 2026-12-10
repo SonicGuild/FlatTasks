@@ -22,16 +22,16 @@ rewrite or delete a comment.**
 - If the repo has a `guild.yaml` and `guild` is on the PATH, use `guild ticket ...` (same
   verbs as below; `guild decision request` for decisions). Its coordinator runs checks and
   lands work, so let it.
-- Otherwise use `scripts/ft.py` from this skill:
+- Otherwise use `ft` (`uv tool install flattasks` or `pip install flattasks`, or run
+  `uvx --from flattasks ft ...`). If `ft` is not installed, run the bundled `scripts/ft.py`:
 
   ```sh
-  FT=path/to/skills/flattasks/scripts/ft.py
-  uv run $FT list                 # or: python3 $FT list   (needs PyYAML)
+  ft list                         # installed CLI (or: uvx --from flattasks ft list)
+  uv run path/to/skills/flattasks/scripts/ft.py list   # bundled single-file fallback
   ```
 
   Pass your identity on every write with `--as "<role> (<runner>/<model>)"`, for example
-  `--as "engineer (claude/claude-sonnet-5-5)"`, or set `FT_AUTHOR` once. The examples below
-  write `ft` for brevity.
+  `--as "engineer (claude/claude-sonnet-5-5)"`, or set `FT_AUTHOR` once.
 
 Reading is fine with plain tools: `cat` a task, `grep` the board.
 

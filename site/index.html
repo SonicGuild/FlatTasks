@@ -348,10 +348,15 @@ rule removes a whole class of “done, except…”.</p>
 
 <h2 id="get">Get it</h2>
 
-<p>FlatTasks is a format, so there is nothing to install. Everything is in
+<p>FlatTasks is an open format with an optional command-line tool. Everything is in
 <a href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener">one GitHub repository</a>:</p>
 
 <dl>
+  <dt><a href="https://pypi.org/project/flattasks/" target="_blank" rel="noopener">The <code>ft</code> CLI (<code>flattasks</code> on PyPI)</a></dt>
+  <dd><code>uv tool install flattasks</code> (or <code>pip install flattasks</code>) installs
+  <code>ft</code>: <code>ft init</code> scaffolds a board, <code>ft new</code> / <code>start</code>
+  / <code>submit</code> / <code>pass</code> / <code>reject</code> apply outcomes under the lock,
+  and <code>ft validate</code> checks the whole board against the JSON Schemas.</dd>
   <dt><a href="syntax">The specification</a></dt>
   <dd>The exact rules: layout, file anatomy, lifecycle, outcomes, locking and commits.</dd>
   <dt><a href="schema/task.schema.json">JSON Schemas</a></dt>
@@ -364,13 +369,8 @@ rule removes a whole class of “done, except…”.</p>
   <dt><a href="flattasks-skill.zip">The agent skill</a> (<a href="skills/flattasks/SKILL.md">read it</a>)</dt>
   <dd>Unzip <code>flattasks/</code> into your agent’s skills folder (for example
   <code>.claude/skills/</code> or <code>.agents/skills/</code>). It teaches the rules and ships
-  <a href="skills/flattasks/scripts/ft.py"><code>ft.py</code></a>, a one-file command line tool
-  that applies outcomes under the lock, so any agent can work a board with no other
-  software.</dd>
-  <dt>A validator</dt>
-  <dd><code>tools/validate.py</code> checks a whole board against the schemas and the rules
-  that span files: ids, dependencies, decisions, and whether each status agrees with its
-  log.</dd>
+  <a href="skills/flattasks/scripts/ft.py"><code>ft.py</code></a> as a single-file fallback when
+  <code>ft</code> isn’t installed globally.</dd>
   <dt><a href="example/README.md">An example board</a></dt>
   <dd>A small project halfway through its first milestone, with a task in every status.</dd>
   <dt><a href="https://sonicguild.ai">Sonic Guild</a></dt>

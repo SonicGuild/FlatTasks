@@ -1,4 +1,9 @@
 dist/
+dist-pypi/
+build/
+*.egg-info/
+.pytest_cache/
+.venv/
 __pycache__/
 .wrangler/
 tasks/.lock

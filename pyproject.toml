@@ -1,0 +1,71 @@
+[project]
+name = "flattasks"
+dynamic = ["version"]
+description = "Simple task tracking built for AI — plain markdown task files in your repository"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+  { name = "JobCraft, Inc." },
+]
+keywords = ["tasks", "markdown", "ai", "agents", "git", "todo", "issue-tracker", "cli"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Bug Tracking",
+  "Topic :: Software Development :: Version Control :: Git",
+]
+dependencies = [
+  "pyyaml>=6.0",
+  "jsonschema>=4.18",
+]
+
+[project.scripts]
+ft = "flattasks.cli:main"
+flattasks = "flattasks.cli:main"
+
+[project.urls]
+Homepage = "https://flat-tasks.com"
+Documentation = "https://flat-tasks.com/syntax"
+Playground = "https://flat-tasks.com/playground"
+Repository = "https://github.com/SonicGuild/FlatTasks"
+Issues = "https://github.com/SonicGuild/FlatTasks/tree/main/tasks/issues"
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "flattasks/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["flattasks"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"schema" = "flattasks/schema"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/flattasks",
+  "/schema",
+  "/tests",
+  "/README.md",
+  "/SPEC.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

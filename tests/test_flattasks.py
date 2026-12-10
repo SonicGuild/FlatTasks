@@ -1,0 +1,124 @@
+"""End-to-end tests for the `flattasks` package and `ft` CLI."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from flattasks import __version__
+from flattasks.board import Board
+from flattasks.cli import main
+from flattasks.validate import validate_board
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def run_ft(root: Path, *args: str, author: str = "engineer (claude/claude-sonnet-5-5)") -> int:
+    return main(["--root", str(root), "--as", author, *args])
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert __version__ in capsys.readouterr().out
+
+
+def test_repo_and_example_boards_validate():
+    errors_repo, n_repo, _ = validate_board(REPO_ROOT)
+    assert errors_repo == [] and n_repo >= 1
+    errors_ex, n_ex, d_ex = validate_board(REPO_ROOT / "example")
+    assert errors_ex == [] and n_ex == 10 and d_ex == 1
+
+
+def test_single_project_lifecycle_and_validation(tmp_path: Path):
+    assert run_ft(tmp_path, "init", "--name", "Acme") == 0
+    assert (tmp_path / "guild.yaml").is_file()
+    assert (tmp_path / "tasks" / "milestones.yaml").is_file()
+
+    desc = (
+        "## Description\nBuild note storage.\n\n"
+        "## Acceptance criteria\n- [ ] Saves notes to SQLite\n- [ ] Survives restart\n"
+    )
+    assert run_ft(
+        tmp_path, "new", "engineering", "Store notes", "--type", "code", "--milestone", "1",
+        "--touches", "src/storage", "-m", desc,
+    ) == 0
+
+    # Cannot start twice
+    assert run_ft(tmp_path, "start", "ENG-0001") == 0
+    assert run_ft(tmp_path, "start", "ENG-0001") == 1
+
+    # Add a dependent task and ensure it cannot start yet
+    assert run_ft(
+        tmp_path, "new", "engineering", "Search notes", "--depends-on", "ENG-0001",
+        "--touches", "src/search", "-m", "## Description\nFTS5.",
+    ) == 0
+    assert run_ft(tmp_path, "start", "ENG-0002") == 1
+
+    # Comment, check 1 criterion, submit -> review
+    assert run_ft(tmp_path, "comment", "ENG-0001", "-m", "Schema ready") == 0
+    assert run_ft(tmp_path, "check", "ENG-0001", "1") == 0
+    assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "Implemented storage") == 0
+    assert Board(tmp_path).get("ENG-0001").status == "review"
+
+    # Reject twice -> blocked (code has rejections_allowed: 1)
+    reviewer = "code-reviewer (agy/gemini-4-carbon)"
+    assert run_ft(tmp_path, "reject", "ENG-0001", "-m", "1. Missing restart test", author=reviewer) == 0
+    assert Board(tmp_path).get("ENG-0001").status == "ready"
+    assert run_ft(tmp_path, "start", "ENG-0001") == 0
+    assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "Added test") == 0
+    assert run_ft(tmp_path, "reject", "ENG-0001", "-m", "2. Still flaky", author=reviewer) == 0
+    assert Board(tmp_path).get("ENG-0001").status == "blocked"
+
+    # Cannot set status directly; can set plan fields
+    assert run_ft(tmp_path, "set", "ENG-0001", "status=done") == 1
+    assert run_ft(tmp_path, "set", "ENG-0001", "priority=1") == 0
+
+    # Unblock -> submit -> review pass -> acceptance refuses while criterion 2 unchecked -> check all -> done
+    assert run_ft(tmp_path, "unblock", "ENG-0001", "-m", "Replanned", author="guildmaster") == 0
+    assert run_ft(tmp_path, "start", "ENG-0001") == 0
+    assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "Fixed flake") == 0
+    assert run_ft(tmp_path, "pass", "ENG-0001", "-m", "LGTM", author=reviewer) == 0
+    assert Board(tmp_path).get("ENG-0001").status == "acceptance"
+    assert run_ft(tmp_path, "pass", "ENG-0001", "-m", "Trying early", author="acceptance") == 1
+    assert run_ft(tmp_path, "check", "ENG-0001", "all") == 0
+    assert run_ft(tmp_path, "pass", "ENG-0001", "-m", "Verified", author="acceptance") == 0
+    assert Board(tmp_path).get("ENG-0001").status == "done"
+
+    # Dependent task is now runnable
+    assert run_ft(tmp_path, "start", "ENG-0002") == 0
+
+    # Decision flow
+    assert run_ft(tmp_path, "decision", "Use S3", "--blocks", "ENG-0002", "-m", "WebDAV lacks If-Match") == 0
+    assert Board(tmp_path).get("ENG-0002").status == "needs_human"
+    assert run_ft(tmp_path, "resolve", "DEC-0001", "approve", "-m", "Go ahead", author="human") == 0
+    assert Board(tmp_path).get("ENG-0002").status == "ready"
+
+    errors, num_tasks, num_decisions = validate_board(tmp_path)
+    assert errors == [] and num_tasks == 2 and num_decisions == 1
+
+
+def test_multi_project_init_and_ids(tmp_path: Path):
+    assert run_ft(tmp_path, "init", "--project", "Backend API", "--prefix", "BE") == 0
+    assert run_ft(tmp_path, "init", "--project", "Web App", "--prefix", "WEB") == 0
+
+    # Must qualify team with project/team on a multi-project board
+    assert run_ft(tmp_path, "new", "engineering", "Missing project", "-m", "desc") == 1
+    assert run_ft(tmp_path, "new", "backend-api/engineering", "Create REST endpoints", "--milestone", "1", "-m", "desc") == 0
+    assert run_ft(
+        tmp_path, "new", "web-app/engineering", "Wire API client",
+        "--depends-on", "BE-ENG-0001", "--milestone", "1", "-m", "desc",
+    ) == 0
+
+    board = Board(tmp_path)
+    assert {t.id for t in board.all()} == {"BE-ENG-0001", "WEB-ENG-0001"}
+    errors, num_tasks, _ = validate_board(tmp_path)
+    assert errors == [] and num_tasks == 2
+
+
+def test_backwards_compatible_todo_folder(tmp_path: Path):
+    (tmp_path / "todo").mkdir()
+    assert run_ft(tmp_path, "new", "engineering", "Legacy board task", "-m", "desc") == 0
+    assert (tmp_path / "todo" / "engineering" / "0001-legacy-board-task.md").is_file()
