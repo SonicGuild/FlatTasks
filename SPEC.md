@@ -3,8 +3,7 @@
 This is the exact format. [README.md](README.md) explains why it is built this way.
 The words MUST, MUST NOT, SHOULD and MAY have their usual RFC 2119 meaning.
 
-Guild (`../Guild`, `guild/tickets.py`) is the reference implementation. Where this document
-and Guild disagree, Guild's behaviour is what ships and this document has a bug.
+The `flattasks` Python package (`ft` CLI) in this repository is the reference implementation.
 
 ## 1. Layout
 

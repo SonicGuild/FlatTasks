@@ -2,9 +2,8 @@
 
 **Simple task tracking built for AI.** Each task is a markdown file, kept in the repo it describes.
 
-FlatTasks is the task format behind [SonicGuild](https://sonicguild.ai)'s `tasks/` folders: a
-directory of plain files that does three jobs usually split across a tracker, a memory service
-and a message bus.
+FlatTasks is a directory of plain markdown files in `tasks/` that does three jobs usually split
+across a tracker, a memory service and a message bus.
 
 1. **Tasks are evidence.** A task is committed in the same commit as the work it describes. Its
    history *is* the project's history: what was asked, why, who did it, what the reviewer
@@ -16,8 +15,6 @@ and a message bus.
    database, queue, plugin or MCP tool.
 
 This repo defines the format and ships the `ft` CLI (`flat-tasks` on PyPI).
-[Sonic Guild](https://sonicguild.ai) (`guild/tickets.py`, where tasks are called *tickets*) is
-the multi-agent coordinator built on top of it.
 
 | | |
 |---|---|
@@ -239,9 +236,6 @@ ft validate                      # validate every task, project and schema rule
 **With the agent skill.** Copy [`skills/flattasks/`](skills/flattasks/SKILL.md) into your agent's
 skills folder (`.claude/skills/` or `.agents/skills/`). It teaches the workflow and also includes
 a standalone `scripts/ft.py` fallback when `ft` isn't installed globally.
-
-**With Sonic Guild.** `guild ticket new | submit | pass | reject | block | comment | check` and
-`guild decision request | approve | reject`. `guild serve` shows the board in a browser.
 
 **Implement it yourself.** [SPEC.md](SPEC.md) gives the rules, and a writer needs a lock,
 an atomic rename and the outcome table in §5. Don't let agents edit task files by hand: give
