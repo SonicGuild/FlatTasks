@@ -14,8 +14,6 @@ ran:
   seconds: 37
 ---
 
-# MSG-0001
-
 What is holding up sync? Plain language please.
 
 ---

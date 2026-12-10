@@ -36,8 +36,6 @@ checks:
 updated: '2026-12-09T18:30:27Z'
 ---
 
-# ENG-0002: Find notes by full-text search
-
 ## Description
 Add search over note titles and bodies (REQ-NOTE-002) using SQLite FTS5. Put the index in its
 own migration and keep it in step with `notes` using triggers, so `src/storage` needs no change.

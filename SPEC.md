@@ -95,8 +95,9 @@ Precisely:
 
 1. The file MUST start with `---\n`. The front matter runs to the next line that is exactly
    `---`. It MUST parse as a YAML mapping.
-2. The body follows. Its first line SHOULD be `# <ID>: <title>` for tasks and decisions, and
-   `# <ID>` for messages.
+2. The body follows. Because the single title lives in YAML front matter (`title`), the body
+   MUST NOT contain a level-1 heading (`# ...`); body sections use `##` (`## Description`, etc.)
+   or lower.
 3. The comment log starts at the first occurrence of the exact marker
    `\n---\n\n## Comments\n`. Everything before it (after the front matter) is the body; the
    body MUST NOT contain the marker. A file with no comments still ends with the marker.
@@ -129,9 +130,10 @@ Task fields fall into three groups:
 
 ### 3.2 Body
 
-Free markdown written for a reader who has only this file and the repo. A task body SHOULD
-have a `## Description` section that says what to do, why, and where (files, services,
-glossary terms).
+Free markdown written for a reader who has only this file and the repo. Because `title` in YAML
+front matter is the single source of truth for the title, the body MUST NOT repeat it as a `#`
+heading. A task body SHOULD start with a `## Description` section that says what to do, why, and
+where (files, services, glossary terms).
 
 Acceptance criteria live in the front matter `criteria` list. A writer MAY accept them as a
 checklist in the body on creation and move them to the front matter:

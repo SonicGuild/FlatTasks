@@ -29,8 +29,6 @@ criteria:
 updated: '2026-12-01T12:40:15Z'
 ---
 
-# QA-0001: Smoke test create, search and export
-
 ## Description
 Cover the milestone 1 path end to end, the way a person would use it, so later changes to
 storage, search or export cannot break it unnoticed. Drive the built app, not the modules.

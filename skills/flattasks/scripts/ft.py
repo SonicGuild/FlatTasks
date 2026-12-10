@@ -126,9 +126,10 @@ class Doc:
     def write(self) -> None:
         self.meta["updated"] = now()
         front = yaml.safe_dump(self.meta, sort_keys=False, allow_unicode=True, width=1000).strip()
+        middle = f"\n\n{self.body}\n" if self.body else "\n"
         tail = f"\n{self.comments}\n" if self.comments else ""
         scratch = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")
-        scratch.write_text(f"---\n{front}\n---\n\n{self.body}\n{MARK}{tail}", encoding="utf-8")
+        scratch.write_text(f"---\n{front}\n---{middle}{MARK}{tail}", encoding="utf-8")
         os.replace(scratch, self.path)  # readers never see half a file
 
     def log(self, author: str, tag: str, text: str, data: dict | None = None) -> None:
@@ -473,7 +474,7 @@ def cmd_new(board: Board, args) -> None:
                 "created_by": args.author, "created": now()}
         if args.milestone is not None:
             meta["milestone"] = args.milestone
-        doc = Doc(path, meta, f"# {task_id}: {args.title}\n\n{message(args).strip()}".strip(), "")
+        doc = Doc(path, meta, message(args).strip(), "")
         doc.adopt_criteria()
         doc.write()
     print(f"{task_id}  {path.relative_to(board.root)}")
@@ -582,7 +583,7 @@ def cmd_decision(board: Board, args) -> None:
         dec_id = f"DEC-{number:04d}"
         meta = {"id": dec_id, "title": args.title, "status": "pending", "requested_by": args.author,
                 "blocks": [t.id for t in tasks], "created": now()}
-        Doc(path, meta, f"# {dec_id}: {args.title}\n\n{text.strip()}", "").write()
+        Doc(path, meta, text.strip(), "").write()
         for doc in tasks:
             if doc.status in CLOSED:
                 continue

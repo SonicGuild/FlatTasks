@@ -9,8 +9,6 @@ created: '2026-12-08T15:22:40Z'
 updated: '2026-12-08T15:22:40Z'
 ---
 
-# DEC-0001: Use S3-compatible storage instead of WebDAV for sync
-
 **Deviates from:** REQ-SYNC-001 in `specs/requirements/notes.md`, which names WebDAV.
 
 **Why:** criterion 2 of ENG-0005 (concurrent edits keep both versions) needs a conditional

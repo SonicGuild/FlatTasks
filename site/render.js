@@ -205,9 +205,7 @@
     const f = result.meta || {};
     const criteria = Array.isArray(f.criteria) ? f.criteria.filter((c) => c && typeof c === "object") : [];
     const list = (v) => Array.isArray(v) ? v.map(String) : v ? [String(v)] : [];
-    let body = String(result.body || "");
-    const heading = new RegExp(`^# ${String(f.id || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:[^\n]*\n*`);
-    const bodyNoTitle = f.id ? body.replace(heading, "") : body;
+    const body = String(result.body || "").replace(/^#\s+[^\n]*\n*/, "");
     const checklist = criteria.length
       ? "\n\n## Acceptance criteria\n" + criteria.map((c) => `- [${c.done ? "x" : " "}] ${c.text}`).join("\n") : "";
     const entries = (result.entries || []).map((e) => {
@@ -244,8 +242,7 @@
       author: person(f.created_by),
       createdBy: f.created_by ? String(f.created_by) : "",
       criteria,
-      bodyWithTitle: body + checklist,
-      body: bodyNoTitle + checklist,
+      body: body + checklist,
       entries,
       closed: f.status === "done" || f.status === "cancelled",
     };
@@ -287,8 +284,8 @@
     if (t.branch) row("Branch", t.branch);
     row("Created", [t.created && short(t.created), t.createdBy && "by " + t.createdBy].filter(Boolean).join(" "));
     row("Updated", t.updated && short(t.updated));
-    into.append(add(card, top, facts));
-    const doc = md(t.bodyWithTitle);
+    into.append(add(card, top, facts), el("h1", "", `${t.id}: ${t.title}`));
+    const doc = md(t.body);
     add(doc, el("hr"), el("h2", "", "Comments"));
     if (!t.entries.length) doc.append(el("p", "faint", "No comments yet."));
     for (const e of t.entries) {

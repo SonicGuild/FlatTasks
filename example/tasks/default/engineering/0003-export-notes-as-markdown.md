@@ -28,8 +28,6 @@ criteria:
 updated: '2026-12-09T19:02:17Z'
 ---
 
-# ENG-0003: Export notes as Markdown
-
 ## Description
 Let a person take their notes out of the app as plain Markdown files (REQ-NOTE-003). Read
 notes only through `src/storage/notes.ts`; do not query the database directly.

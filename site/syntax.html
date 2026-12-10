@@ -148,8 +148,9 @@ MAY omit <code>prefix</code> (or leave it empty) so default tasks keep short two
 <ol>
   <li>The file MUST start with <code>---</code> on its own line. The front matter runs to the
   next line that is exactly <code>---</code> and MUST parse as a YAML mapping.</li>
-  <li>The body follows. For tasks and decisions its first line SHOULD be <code># &lt;ID&gt;:
-  &lt;title&gt;</code>; for messages, <code># &lt;ID&gt;</code>.</li>
+  <li>The body follows. Because the single title lives in YAML front matter
+  (<code>title</code>), the body MUST NOT contain a level-1 heading (<code># ...</code>); body
+  sections use <code>##</code> (<code>## Description</code>, etc.) or lower.</li>
   <li>The comment log starts at the first occurrence of the exact sequence
   <code>\n---\n\n## Comments\n</code>. The body MUST NOT contain it. A file with no comments
   still ends with it.</li>
@@ -209,8 +210,10 @@ into three groups, by who may write them.</p>
 
 <h2 id="body">Body and criteria</h2>
 
-<p>The body is free markdown written for a reader who has only this file and the repo. A task
-SHOULD have a <code>## Description</code> that says what to do, why, and where.</p>
+<p>The body is free markdown written for a reader who has only this file and the repo. Because
+<code>title</code> in YAML front matter is the sole title, do not repeat it as a <code>#</code>
+heading in the body. A task SHOULD start with a <code>## Description</code> that says what to do,
+why, and where.</p>
 
 <p>Criteria live in the front matter, where they can be checked one at a time. A tool MAY
 accept them as a checklist in the body when a task is created, and move them:</p>

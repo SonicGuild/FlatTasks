@@ -23,8 +23,6 @@ criteria:
 updated: '2026-12-04T09:30:18Z'
 ---
 
-# ENG-0007: Cache notes in IndexedDB for the web build
-
 ## Description
 The web build cannot open a SQLite file directly. Store notes in IndexedDB behind the same
 interface as `src/storage/notes.ts`.

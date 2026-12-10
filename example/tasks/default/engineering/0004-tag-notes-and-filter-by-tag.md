@@ -37,8 +37,6 @@ branch: guild/20261209T172210Z-ENG-0004-engineer
 updated: '2026-12-09T17:48:51Z'
 ---
 
-# ENG-0004: Tag notes and filter by tag
-
 ## Description
 Add tags (REQ-NOTE-004): a `tags` table, a `note_tags` link table, and `src/tags/index.ts`
 with add, remove, list and filter. Keep it out of `src/storage/notes.ts`.

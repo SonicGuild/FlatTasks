@@ -35,8 +35,6 @@ checks:
 updated: '2026-12-02T10:40:33Z'
 ---
 
-# ENG-0001: Store notes in SQLite
-
 ## Description
 Persist notes on the device (REQ-NOTE-001). Use SQLite through the existing `src/db`
 connection helper. Every later storage task builds on this schema, so keep the table narrow:

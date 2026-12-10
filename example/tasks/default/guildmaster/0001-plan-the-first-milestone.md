@@ -28,8 +28,6 @@ criteria:
 updated: '2026-12-01T12:41:09Z'
 ---
 
-# GM-0001: Plan the first milestone
-
 ## Description
 Break `specs/requirements/notes.md` into tasks for milestone 1 ("Local notes"). File the
 milestone 2 work you can already see as `backlog` so it is not lost.

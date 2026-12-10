@@ -27,8 +27,6 @@ rejections: 1
 updated: '2026-12-01T11:20:14Z'
 ---
 
-# SPEC-0001: Write the notes requirements
-
 ## Description
 Write the requirements for the first two milestones in `specs/requirements/notes.md`. The
 product is a local-first notes app: notes live on the device and sync through storage the

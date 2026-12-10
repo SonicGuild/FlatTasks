@@ -29,8 +29,6 @@ criteria:
 updated: '2026-12-09T23:10:00Z'
 ---
 
-# ISS-SCH-0001: Publish the FlatTasks 1.0 specification and JSON Schemas
-
 ## Description
 Establish the baseline 1.0 specification and machine-readable JSON Schemas for FlatTasks,
 covering both single-project repos (`tasks/<team>/`) and multi-project repos

@@ -23,8 +23,6 @@ criteria:
 updated: '2026-12-01T12:40:31Z'
 ---
 
-# ENG-0006: Share a note read-only by link
-
 ## Description
 Placeholder so the plan is complete. How a link is served depends on how sync stores notes
 (ENG-0005, and DEC-0001 if it is approved). The Guildmaster fills in `touches` and the rest of

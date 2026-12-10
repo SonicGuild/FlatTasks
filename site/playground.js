@@ -201,7 +201,14 @@
     });
     if (meta.status === "done" && criteria.some((c) => c && c.done === false)) problems.push("The task is done but has unchecked criteria. A task cannot reach done until every criterion is checked.");
     if (meta.status === "needs_human" && !meta.blocked_on) problems.push("A needs_human task names the decision it waits on in `blocked_on`.");
-    if (id && !body.startsWith(`# ${id}: `)) problems.push(`The body should start with "# ${id}: <title>".`);
+    let inFence = false;
+    for (const bLine of body.split("\n")) {
+      if (bLine.trim().startsWith("```")) inFence = !inFence;
+      else if (!inFence && /^#\s+\S/.test(bLine)) {
+        problems.push("The body must not contain a `# ...` H1 heading: the single title lives in YAML front matter (`title`).");
+        break;
+      }
+    }
 
     let expected = null;
     for (const e of entries) {
@@ -274,8 +281,6 @@ checks:
 updated: '2026-12-02T10:40:33Z'
 ---
 
-# ENG-0001: Store notes in SQLite
-
 ## Description
 Persist notes on the device (REQ-NOTE-001).
 
@@ -331,8 +336,6 @@ rejections: 1
 updated: '2026-12-08T18:20:31Z'
 ---
 
-# ENG-0008: Rename a note from the list
-
 ## Description
 Let a person rename a note in place from the note list.
 
@@ -367,6 +370,8 @@ criteria:
 - text: The thing is fixed
   done: false
 ---
+
+# Fix the thing
 
 Fixed it.
 

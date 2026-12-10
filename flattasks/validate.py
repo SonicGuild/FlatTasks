@@ -69,6 +69,13 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
         body, _, log = rest.partition(COMMENTS_MARK)
         if not text.endswith("\n"):
             fail(path, "does not end with a newline")
+        in_fence = False
+        for b_line in body.splitlines():
+            if b_line.strip().startswith("```"):
+                in_fence = not in_fence
+            elif not in_fence and re.match(r"^#\s+\S", b_line):
+                fail(path, "body must not contain a '# ...' H1 heading; title lives only in YAML front matter")
+                break
         def check_entry_yaml(entry_lines: list[str]) -> None:
             idx = 0
             while idx < len(entry_lines) and not entry_lines[idx].strip():
@@ -255,8 +262,6 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                 fail(path, f"team is {meta.get('team')!r} but the file is in {team_dir.relative_to(root)}/")
             if not task_id.endswith(f"-{match[1]}"):
                 fail(path, f"id {task_id} does not match the file number {match[1]}")
-            if not body.startswith(f"# {task_id}: "):
-                fail(path, f"body should start with '# {task_id}: <title>'")
             if config:
                 tprefix = (config.get("teams", {}).get(team_dir.name) or {}).get("prefix")
                 if tprefix is None:

@@ -30,8 +30,6 @@ blocked_on: DEC-0001
 updated: '2026-12-08T15:22:40Z'
 ---
 
-# ENG-0005: Sync notes through WebDAV
-
 ## Description
 Sync notes between a person's devices through WebDAV storage they configure (REQ-SYNC-001).
 Each note is one file on the server; the local SQLite database stays the source of truth on

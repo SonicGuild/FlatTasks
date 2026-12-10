@@ -108,9 +108,10 @@ class Doc:
     def write(self) -> None:
         self.meta["updated"] = now()
         front = yaml.safe_dump(self.meta, sort_keys=False, allow_unicode=True, width=1000).strip()
+        middle = f"\n\n{self.body}\n" if self.body else "\n"
         tail = f"\n{self.comments}\n" if self.comments else ""
         scratch = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")
-        scratch.write_text(f"---\n{front}\n---\n\n{self.body}\n{MARK}{tail}", encoding="utf-8")
+        scratch.write_text(f"---\n{front}\n---{middle}{MARK}{tail}", encoding="utf-8")
         os.replace(scratch, self.path)
 
     def log(self, author: str, tag: str, text: str, data: dict | None = None) -> None:

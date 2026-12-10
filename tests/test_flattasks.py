@@ -103,7 +103,9 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     errors, num_tasks, num_decisions = validate_board(tmp_path)
     assert errors == [] and num_tasks == 2 and num_decisions == 1
 
-    eng1_text = Board(tmp_path).get("ENG-0001").path.read_text(encoding="utf-8")
+    eng1_doc = Board(tmp_path).get("ENG-0001")
+    assert not eng1_doc.body.startswith("# ")
+    eng1_text = eng1_doc.path.read_text(encoding="utf-8")
     headings = [line for line in eng1_text.splitlines() if line.startswith("### ")]
     assert all(line.isascii() for line in headings)
     # Non-transition entries (comment, set) omit square brackets; ft set emits a yaml block below H3
@@ -118,6 +120,12 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     eng2_text = eng2.path.read_text(encoding="utf-8")
     assert "[in_progress -> needs_human]" in eng2_text
     assert "[needs_human -> ready]" in eng2_text
+
+    # Duplicate H1 title in Markdown body must be rejected
+    dup_title = eng2_text.replace("## Description", "# ENG-0002: Search notes\n\n## Description")
+    eng2.path.write_text(dup_title, encoding="utf-8")
+    dup_errors, _, _ = validate_board(tmp_path)
+    assert any("title lives only in YAML front matter" in err for err in dup_errors)
 
     # Non-ASCII comment headings must be rejected by the validator
     bad = eng2_text.replace(" - human [needs_human -> ready]", " · human · unblock (needs_human → ready)")

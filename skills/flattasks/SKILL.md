@@ -41,8 +41,6 @@ front matter: id, title, team, type, status, owner, priority, complexity, milest
 depends_on, spec_refs, touches, criteria, attempts, ...
 ---
 
-# ENG-0007: Title
-
 ## Description
 ...
 

@@ -303,7 +303,7 @@ def cmd_new(board: Board, args) -> None:
         }
         if args.milestone is not None:
             meta["milestone"] = args.milestone
-        doc = Doc(path, meta, f"# {task_id}: {args.title}\n\n{message(args).strip()}".strip(), "")
+        doc = Doc(path, meta, message(args).strip(), "")
         doc.adopt_criteria()
         doc.write()
     print(f"{task_id}  {path.relative_to(board.root)}")
@@ -416,7 +416,7 @@ def cmd_decision(board: Board, args) -> None:
             "blocks": [t.id for t in tasks],
             "created": now(),
         }
-        Doc(path, meta, f"# {dec_id}: {args.title}\n\n{text.strip()}", "").write()
+        Doc(path, meta, text.strip(), "").write()
         for doc in tasks:
             if doc.status in CLOSED:
                 continue
