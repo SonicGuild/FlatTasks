@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlatTasks — Simple task tracking built for AI</title>
+  <meta name="description" content="FlatTasks keeps each task as a markdown file in the repo it describes: a permanent record of the work, a complete brief for an agent that starts cold, and a way for a swarm of agents to coordinate with nothing but files and git.">
+  <link rel="canonical" href="https://flat-tasks.com/">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>FlatTasks</span></a>
+    <nav aria-label="Project">
+      <a href="/" aria-current="page">Main</a>
+      <a href="basics">Basics</a>
+      <a href="syntax">Syntax</a>
+      <a href="playground">Playground</a>
+      <a href="license">License</a>
+      <a class="nav-github" href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.63 7.63 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+    </nav>
+  </div>
+</header>
+<div class="page">
+
+
+<main>
+
+<h1 class="hero-title">Simple task tracking built for AI.</h1>
+
+<p class="lede">FlatTasks is a way to keep a project’s tasks as plain markdown files, inside the
+repository they describe. One file per task. No tracker, no database, no server.</p>
+
+<p class="byline">Version 1.0 · December 2026</p>
+
+<ul class="toc">
+  <li><a href="#introduction">Introduction</a></li>
+  <li><a href="#philosophy">Philosophy</a></li>
+  <li><a href="#example">What it looks like</a></li>
+  <li><a href="#evidence">Tasks as evidence</a></li>
+  <li><a href="#context">Context that survives the session</a></li>
+  <li><a href="#coordination">Coordination without services</a></li>
+  <li><a href="#humans">People in the loop</a></li>
+  <li><a href="#tradeoffs">What it costs</a></li>
+  <li><a href="#get">Get it</a></li>
+</ul>
+
+<h2 id="introduction">Introduction</h2>
+
+<p>FlatTasks has two parts:</p>
+
+<ol>
+  <li>a <strong>file format</strong>: YAML front matter for the fields a machine acts on, a
+  markdown description for the reader, and an append-only log of everything that happened to
+  the task;</li>
+  <li>a small <strong>protocol</strong> for changing those files safely when many writers,
+  human or not, share them at once.</li>
+</ol>
+
+<p>It was built for software projects where most of the work is done by AI coding agents:
+several of them at once, in different roles, each starting with no memory of what came before.
+That setting asks three things of a task system that ordinary trackers do badly:</p>
+
+<dl>
+  <dt>Evidence</dt>
+  <dd>Years later, someone (or something) will need to know why the code is the way it is.
+  The answer should live next to the code, not in a SaaS product that may have changed hands.</dd>
+  <dt>Context</dt>
+  <dd>An agent knows only what it is given. A task has to be a complete brief, and its history
+  has to be a complete hand-off.</dd>
+  <dt>Coordination</dt>
+  <dd>Agents have to agree on who does what, in which order, without two of them taking the
+  same work or editing the same files at once. And without anyone having to run a service for
+  it.</dd>
+</dl>
+
+<p>FlatTasks meets all three with files and git, and nothing else.</p>
+
+<h2 id="philosophy">Philosophy</h2>
+
+<p>The overriding design goal is that <strong>a task file is complete and readable as it
+stands</strong>. A person with a text editor or an agent with <code>cat</code> should be able
+to open one file and know what is being asked, why, what has been tried, who did what, and
+whether it is finished, with no other system, API, or hidden state to consult.</p>
+
+<p>Everything else follows from that:</p>
+
+<ul>
+  <li><strong>The repository is the system of record.</strong> If it is not in a file in the
+  repo, it did not happen. Chat transcripts, dashboards and agent memories are all disposable;
+  the task file is not.</li>
+  <li><strong>Write for a reader who was not there.</strong> Every description and every
+  comment is written for someone who has only the task and the repo. This one rule is what
+  lets a fresh agent pick up where another one stopped.</li>
+  <li><strong>Report outcomes, never statuses.</strong> Nobody sets <code>status:
+  done</code>. A worker says “I submit this”, a reviewer says “I reject this, for these
+  reasons”, and the board works out what the status becomes. That is how many independent
+  writers stay consistent.</li>
+  <li><strong>History only grows.</strong> The comment log is append-only, and the file is
+  committed with the work. Nothing is overwritten that a later reader might need.</li>
+  <li><strong>Plain tools are enough.</strong> <code>grep</code> is the query language,
+  <code>git log</code> is the audit trail, and a lock file is the concurrency control.</li>
+</ul>
+
+<h2 id="example">What it looks like</h2>
+
+<p>A board is a folder, <code>tasks/</code>. A repo that builds several things gives each its own
+project folder, and inside each project there is one folder per team and one numbered file per
+task:</p>
+
+<pre><code>tasks/
+├── backend/
+│   ├── project.yaml                  name, id prefix, lead, where the code lives
+│   ├── milestones.yaml               what ships, in order
+│   ├── engineering/
+│   │   ├── 0001-store-notes-in-sqlite.md
+│   │   └── 0002-serve-notes-over-a-rest-api.md
+│   └── qa/
+│       └── 0001-load-test-the-notes-api.md
+├── mobile/
+│   ├── project.yaml
+│   ├── milestones.yaml
+│   ├── design/
+│   │   └── 0001-design-the-offline-states.md
+│   └── engineering/
+│       └── 0001-sync-notes-in-the-background.md
+└── web/
+    ├── project.yaml
+    ├── milestones.yaml
+    ├── design/
+    │   └── 0001-design-the-note-editor.md
+    └── engineering/
+        ├── 0001-render-markdown-notes.md
+        └── 0002-share-a-note-by-link.md
+decisions/                            shared by every project
+└── 0001-use-s3-compatible-storage-instead-of-webdav.md
+inbox/
+└── 0001-what-is-holding-up-sync.md</code></pre>
+
+<p>Each project describes itself once, in <code>project.yaml</code>, so an agent knows what it is
+working on before it opens a single task:</p>
+
+<pre><code class="language-yaml"># tasks/web/project.yaml
+name: Acme Notes web app
+prefix: WEB                        # WEB + team ENG gives task ids like WEB-ENG-0002
+description: The browser client. Talks to the backend's public API only.
+status: active                     # active, paused, done or archived
+lead: guildmaster                  # plans the project and triages its blocked tasks
+paths: [apps/web, packages/ui]     # where its code lives
+teams: [design, engineering, qa]
+depends_on: [backend]
+links:
+  staging: https://staging.notes.acme.dev</code></pre>
+
+<p>Its <code>milestones.yaml</code> sits beside it, so the web app, the mobile app and the backend
+each ship on their own schedule:</p>
+
+<pre><code class="language-yaml"># tasks/web/milestones.yaml
+- {id: 1, name: Read and edit, goal: "A person can open, edit and save their notes in the browser"}
+- {id: 2, name: Sharing, goal: "A note can be shared read-only by link and opened without an account"}</code></pre>
+
+<p>A repo that builds just one thing can skip the project level and put the team folders straight
+into <code>tasks/</code>.</p>
+
+<p>And a task, after it has been built, checked, reviewed and accepted:</p>
+
+<pre><code>---
+id: BE-ENG-0001
+title: Store notes in SQLite
+team: engineering
+type: code
+status: done
+owner: engineer
+priority: 1
+complexity: medium
+milestone: 1
+depends_on: []
+spec_refs:
+- specs/requirements/notes.md#REQ-NOTE-001
+touches:
+- src/storage
+- src/db/migrations
+attempts: 0
+created_by: guildmaster (codex/gpt-6.2-sol)
+created: '2026-12-01T12:38:20Z'
+criteria:
+- text: Notes are stored in a SQLite file and survive a restart
+  done: true
+updated: '2026-12-02T10:40:33Z'
+---
+
+# BE-ENG-0001: Store notes in SQLite
+
+## Description
+Persist notes on the device (REQ-NOTE-001). Every later storage
+task builds on this schema, so keep the table narrow.
+
+---
+
+## Comments
+
+### 2026-12-02T09:50:12Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+
+Added src/db/migrations/0001-notes.sql and src/storage/notes.ts.
+Tests cover each call, including a restart. Ran typecheck and tests.
+
+### 2026-12-02T09:50:31Z · coordinator · checks
+
+Passed: typecheck passed in 6s, unit passed in 11s.
+
+### 2026-12-02T10:15:47Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+
+Matches the criteria. Fixed one nit myself: list() sorted by
+created, not updated.
+
+### 2026-12-02T10:40:33Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+
+Created two notes in a fresh folder, restarted, both listed.</code></pre>
+
+<p>Three parts: front matter</span> for machines, a description for readers,
+and the comment log</span>, which is the task’s history. <a
+href="basics">Basics</a> walks through how a file like this grows, step by step;
+<a href="syntax">Syntax</a> gives every rule.</p>
+
+<h2 id="evidence">Tasks as evidence</h2>
+
+<p>Most trackers keep tasks somewhere else, and the link back to the code is a URL in a commit
+message that rots when the tracker is migrated, renamed or switched off. In FlatTasks the task
+file and the code change land <strong>in the same commit, on the same branch</strong>. They
+cannot drift apart, because they are the same change:</p>
+
+<pre><code>git log --oneline -- tasks/backend/engineering/0001-*.md   # every state the task went through
+git log --grep BE-ENG-0001                                  # every commit made for it
+git blame src/storage/notes.ts                              # a line → its commit → its task → why</code></pre>
+
+<p>Because the log only grows and every status change is written as <code>verb (from →
+to)</code>, the full trail survives: the brief, each attempt, every rejection and the reasons
+for it, the test output from a failed check, the reviewer’s sign-off. A cancelled task records
+why it was dropped, so the same idea is not proposed again without that context.</p>
+
+<p>Every entry names its author as <code>role (runner/model)</code>. When agents do most of
+the work, “who wrote this, who reviewed it, and which model each of them was” is exactly what
+an audit needs to know. And because the board is versioned with the code, checking out any old
+commit also shows the plan as it stood that day.</p>
+
+<h2 id="context">Context that survives the session</h2>
+
+<p>An agent session is short and forgets everything when it ends. Rather than patching that
+with a memory service, FlatTasks treats it as the design constraint:</p>
+
+<ul>
+  <li><strong>The task is the brief.</strong> The title, description, <code>spec_refs</code>
+  and acceptance <code>criteria</code> say what to do, why, and how a stranger would know it is
+  done. <code>touches</code> says where the agent may write.</li>
+  <li><strong>The log is the hand-off.</strong> A new session on the same task reads what
+  earlier attempts tried, what the reviewer rejected and why, and the output of the last failed
+  check. A rejected worker gets a numbered list of defects, not “needs work”.</li>
+  <li><strong>Notes for your successor are normal.</strong> An agent that might not finish
+  leaves a comment saying where it got to. If its session dies, the next one starts from
+  there.</li>
+  <li><strong>Agents already have the tools.</strong> Reading a task needs <code>cat</code>,
+  finding work needs <code>grep</code>. There is no plugin to install and no server that can be
+  down.</li>
+</ul>
+
+<h2 id="coordination">Coordination without services</h2>
+
+<p>A swarm has to agree on who does what and in which order, without two agents taking the same
+task or trampling each other’s files. FlatTasks gets this from the filesystem and git:</p>
+
+<table>
+  <tr><th>Need</th><th>How</th></tr>
+  <tr><td>Unique ids</td><td>The next number in the team’s folder, taken under the lock</td></tr>
+  <tr><td>One writer at a time</td><td><code>flock</code> on <code>tasks/.lock</code> around every read-decide-write</td></tr>
+  <tr><td>No half-written files</td><td>Write to a temporary file beside the task, then <code>rename</code> it over the original</td></tr>
+  <tr><td>Only valid states</td><td>Writers report an outcome; the board computes the next status</td></tr>
+  <tr><td>Claiming work</td><td><code>ready → in_progress</code>, under the lock: the claim <em>is</em> the status</td></tr>
+  <tr><td>Ordering</td><td><code>depends_on</code>: a task can start only when everything it names is <code>done</code></td></tr>
+  <tr><td>Not colliding</td><td><code>touches</code>: two tasks run together only if their paths don’t overlap</td></tr>
+  <tr><td>Working in parallel</td><td>Each agent has its own git worktree; its code and task file merge back together</td></tr>
+  <tr><td>Conflicts</td><td>A failed merge is logged on the task, the work is kept on a branch, and the owner merges and resubmits</td></tr>
+  <tr><td>Hand-offs</td><td>Gates (<code>review → qa → acceptance</code>), each cleared by a role named in the config</td></tr>
+  <tr><td>Giving up</td><td><code>attempts</code> counts failures; after too many the task blocks for the planner</td></tr>
+</table>
+
+<p>The lifecycle is short. A task is <code>backlog</code> (planned) or <code>ready</code>
+(can start), then <code>in_progress</code>, then passes the gates its type requires, then is
+<code>done</code>. Off to the side are <code>blocked</code> (stuck; the planner decides),
+<code>needs_human</code> (waiting on a person’s decision) and <code>cancelled</code>.</p>
+
+<p>The verbs that move it are just as short:</p>
+
+<table>
+  <tr><th>Who</th><th>Says</th><th>Effect</th></tr>
+  <tr><td>Owner, finished</td><td><code>submit</code></td><td>To the first gate, or to done</td></tr>
+  <tr><td>Gate, satisfied</td><td><code>pass</code></td><td>To the next gate, or to done</td></tr>
+  <tr><td>Gate, not satisfied</td><td><code>reject</code></td><td>Back to the owner, one strike</td></tr>
+  <tr><td>Anyone, stuck</td><td><code>block</code></td><td>To the planner</td></tr>
+  <tr><td>Anyone</td><td><code>comment</code></td><td>A note; no move</td></tr>
+  <tr><td>Planner</td><td><code>unblock</code>, <code>set</code>, <code>cancel</code></td><td>Back to ready, change the plan, or close it</td></tr>
+</table>
+
+<p>A task cannot reach <code>done</code> while any acceptance criterion is unchecked. That one
+rule removes a whole class of “done, except…”.</p>
+
+<h2 id="humans">People in the loop</h2>
+
+<p>People use the same files, through the same rules:</p>
+
+<dl>
+  <dt>Decisions</dt>
+  <dd>When the only way forward contradicts the specs or the project rules, an agent does not
+  improvise. It files a request in <code>decisions/</code> saying what it wants to change, why,
+  what that costs, and which options stay within the rules. The tasks it names wait in
+  <code>needs_human</code>; only a person approves or rejects. All other work carries on.</dd>
+  <dt>Inbox</dt>
+  <dd>A person writes to the planning agent by adding a file to <code>inbox/</code>. The reply
+  is appended to the same file. Work done because of a message cites it (“per MSG-0054”), so a
+  request can be traced to the commits it caused.</dd>
+  <dt>Edits</dt>
+  <dd>A person may rewrite a task only while it is <code>backlog</code> or <code>ready</code>,
+  and only if nobody changed it since they opened it. Once an agent has picked it up, the record
+  stands.</dd>
+</dl>
+
+<h2 id="tradeoffs">What it costs</h2>
+
+<ul>
+  <li><strong>One machine per lock.</strong> <code>flock</code> serialises writers on one host.
+  Agents on several machines each work in their own clone, and git becomes the referee: a
+  rejected push means fetch, re-read and retry.</li>
+  <li><strong>Git history is the audit trail.</strong> Squashing or force-pushing over
+  <code>tasks/</code> erases evidence. Keep task changes in ordinary commits.</li>
+  <li><strong>Task files can conflict too.</strong> Two branches that both comment on one task
+  conflict on its log. Since the log only grows, the fix is always to keep both entries, in
+  time order.</li>
+  <li><strong>The rules are conventions.</strong> Anyone who can commit can edit a file. The
+  outcome commands, and “only people resolve decisions”, are kept by tools and review, not
+  enforced by a server.</li>
+  <li><strong>Lots of small files.</strong> Fine for git and <code>grep</code> into the
+  thousands. Archive closed tasks by milestone if a folder gets unwieldy; their history stays in
+  git.</li>
+</ul>
+
+<h2 id="get">Get it</h2>
+
+<p>FlatTasks is a format, so there is nothing to install. Everything is in
+<a href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener">one GitHub repository</a>:</p>
+
+<dl>
+  <dt><a href="syntax">The specification</a></dt>
+  <dd>The exact rules: layout, file anatomy, lifecycle, outcomes, locking and commits.</dd>
+  <dt><a href="schema/task.schema.json">JSON Schemas</a></dt>
+  <dd>For <a href="schema/task.schema.json">tasks</a>,
+  <a href="schema/project.schema.json">projects</a>,
+  <a href="schema/decision.schema.json">decisions</a>,
+  <a href="schema/message.schema.json">inbox messages</a>,
+  <a href="schema/milestones.schema.json">milestones</a> and the
+  <a href="schema/config.schema.json">board config</a>.</dd>
+  <dt><a href="flattasks-skill.zip">The agent skill</a> (<a href="skills/flattasks/SKILL.md">read it</a>)</dt>
+  <dd>Unzip <code>flattasks/</code> into your agent’s skills folder (for example
+  <code>.claude/skills/</code> or <code>.agents/skills/</code>). It teaches the rules and ships
+  <a href="skills/flattasks/scripts/ft.py"><code>ft.py</code></a>, a one-file command line tool
+  that applies outcomes under the lock, so any agent can work a board with no other
+  software.</dd>
+  <dt>A validator</dt>
+  <dd><code>tools/validate.py</code> checks a whole board against the schemas and the rules
+  that span files: ids, dependencies, decisions, and whether each status agrees with its
+  log.</dd>
+  <dt><a href="example/README.md">An example board</a></dt>
+  <dd>A small project halfway through its first milestone, with a task in every status.</dd>
+  <dt><a href="https://sonicguild.ai">Sonic Guild</a></dt>
+  <dd>The reference implementation: a coordinator that runs a swarm of coding agents
+  (planner, spec writers, engineers, reviewers, QA) over a FlatTasks board, each in its own
+  worktree.</dd>
+</dl>
+
+<p>Try pasting a task file into the <a href="playground">Playground</a> to see how it reads.</p>
+
+</main>
+</div>
+
+<footer class="sg-footer">
+  <span>Forged by <strong>Sonic Guild</strong> ⚒️</span>
+  <span class="sg-dot">·</span>
+  <a href="https://sonicguild.ai" target="_blank" rel="noopener">See the rest of the family →</a>
+</footer>
+<script src="highlight.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "flattasks-editor",
+  "private": true,
+  "type": "module",
+  "description": "The playground's code editor. `npm run build` bundles it into site/editor.js, which is checked in so the site builds with bash and python only.",
+  "scripts": {
+    "build": "esbuild editor.js --bundle --format=iife --global-name=FlatEditor --minify --legal-comments=eof --outfile=../site/editor.js"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-yaml": "^6.1.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
+    "esbuild": "^0.28.2"
+  }
+}

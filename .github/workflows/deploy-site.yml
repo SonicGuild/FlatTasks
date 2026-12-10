@@ -1,0 +1,45 @@
+# Build flat-tasks.com and deploy it to Cloudflare (Workers static assets, see wrangler.jsonc).
+#
+# Repository secrets:
+#   CLOUDFLARE_API_TOKEN   a token with "Workers Scripts: Edit" on the account and
+#                          "Workers Routes: Edit" + "DNS: Edit" on the flat-tasks.com zone
+#   CLOUDFLARE_ACCOUNT_ID  the account that owns the flat-tasks.com zone
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, schema/**, skills/**, example/**, tools/build_site.sh, wrangler.jsonc, .github/workflows/deploy-site.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Validate boards
+        run: |
+          uv run --with pyyaml --with jsonschema tools/validate.py .
+          uv run --with pyyaml --with jsonschema tools/validate.py example
+
+      - name: Build
+        run: tools/build_site.sh
+
+      - name: Deploy
+        if: ${{ env.CF_TOKEN_SET == 'true' }}
+        env:
+          CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

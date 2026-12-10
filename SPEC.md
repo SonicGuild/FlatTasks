@@ -1,0 +1,367 @@
+# FlatTasks format specification
+
+This is the exact format. [README.md](README.md) explains why it is built this way.
+The words MUST, MUST NOT, SHOULD and MAY have their usual RFC 2119 meaning.
+
+Guild (`../Guild`, `guild/tickets.py`) is the reference implementation. Where this document
+and Guild disagree, Guild's behaviour is what ships and this document has a bug.
+
+## 1. Layout
+
+A board is the `tasks/` folder. It takes one of two shapes.
+
+**One project.** The repo is one project, so the team folders sit directly in `tasks/`:
+
+```text
+<repo>/
+├── guild.yaml                     config: teams, ticket types, roles, limits
+├── tasks/
+│   ├── milestones.yaml            optional, ordered milestones
+│   ├── .lock                      lock file, never committed
+│   └── <team>/
+│       └── NNNN-<slug>.md         one task
+├── decisions/
+│   └── NNNN-<slug>.md             requests that need a human answer
+└── inbox/
+    └── NNNN-<slug>.md             messages from the human to the planner
+```
+
+**Several projects.** A repo that builds several things (a backend, a mobile app, a web app)
+gives each one a folder in `tasks/`, with its own `project.yaml`, `milestones.yaml` and team
+folders:
+
+```text
+<repo>/
+├── guild.yaml                     shared config: teams, ticket types, roles, limits
+├── tasks/
+│   ├── .lock                      one lock for the whole board
+│   ├── backend/
+│   │   ├── project.yaml           name, id prefix, lead, code paths, links (section 10)
+│   │   ├── milestones.yaml        this project's milestones
+│   │   ├── engineering/
+│   │   │   └── NNNN-<slug>.md
+│   │   └── qa/
+│   ├── mobile/
+│   │   ├── project.yaml
+│   │   ├── milestones.yaml
+│   │   └── engineering/
+│   └── web/
+│       ├── project.yaml
+│       ├── milestones.yaml
+│       ├── design/
+│       └── engineering/
+├── decisions/                     shared: a decision can hold tasks in several projects
+└── inbox/
+```
+
+- A folder directly in `tasks/` that holds a `project.yaml` is a project. If any folder holds one,
+  every folder in `tasks/` MUST be a project: the two shapes are not mixed.
+- `<team>` MUST be a key of `teams` in the config, and, if the project lists `teams`, one of those.
+- `NNNN` is a four-digit, zero-padded number, unique within its folder. It MUST be one more
+  than the highest number already in that folder (gaps left by deleted files are not reused).
+- `<slug>` is the title lower-cased, with each run of non `[a-z0-9]` characters replaced by
+  `-`, trimmed of `-`, and cut to 60 characters. It is set once, when the file is created, and
+  MUST NOT change if the title does: the path is a permanent address that commits refer to.
+- Files whose names do not match `^\d{4}-.+\.md$` (for example `README.md`, `.gitkeep`,
+  temporary files) are not tasks and MUST be ignored by readers.
+- Repos made before the folder was renamed keep their board in `todo/`. Readers SHOULD look
+  for `tasks/` first and fall back to `todo/`; when both exist, `tasks/` is the board.
+
+## 2. Ids
+
+| Kind | Form | Example | Number comes from |
+|---|---|---|---|
+| Task, one project | `<team prefix>-NNNN` | `ENG-0007` | `tasks/<team>/` |
+| Task, several projects | `<project prefix>-<team prefix>-NNNN` | `WEB-ENG-0007` | `tasks/<project>/<team>/` |
+| Decision | `DEC-NNNN` | `DEC-0002` | `decisions/` |
+| Message | `MSG-NNNN` | `MSG-0014` | `inbox/` |
+
+The number in the id MUST equal the number in the file name. Ids are compared without regard
+to case and are never reused, even after a task is cancelled. The project prefix keeps ids
+unique across the repo, so `depends_on`, decisions and commit subjects can name a task in any
+project.
+
+## 3. File anatomy
+
+Every task, decision and message file has the same three parts:
+
+```text
+---
+<YAML front matter>
+---
+
+<body: markdown>
+
+---
+
+## Comments
+
+<comment log: zero or more entries>
+```
+
+Precisely:
+
+1. The file MUST start with `---\n`. The front matter runs to the next line that is exactly
+   `---`. It MUST parse as a YAML mapping.
+2. The body follows. Its first line SHOULD be `# <ID>: <title>` for tasks and decisions, and
+   `# <ID>` for messages.
+3. The comment log starts at the first occurrence of the exact marker
+   `\n---\n\n## Comments\n`. Everything before it (after the front matter) is the body; the
+   body MUST NOT contain the marker. A file with no comments still ends with the marker.
+4. Files are UTF-8 with `\n` line endings and end with a newline.
+
+### 3.1 Front matter
+
+Validated by the JSON Schemas in [`schema/`](schema/):
+
+| File | Schema |
+|---|---|
+| `tasks/[<project>/]<team>/NNNN-*.md` | [`task.schema.json`](schema/task.schema.json) |
+| `decisions/NNNN-*.md` | [`decision.schema.json`](schema/decision.schema.json) |
+| `inbox/NNNN-*.md` | [`message.schema.json`](schema/message.schema.json) |
+| `tasks/[<project>/]milestones.yaml` | [`milestones.schema.json`](schema/milestones.schema.json) |
+| `tasks/<project>/project.yaml` | [`project.schema.json`](schema/project.schema.json) |
+| `guild.yaml` (board keys) | [`config.schema.json`](schema/config.schema.json), applied to the effective config: Guild merges a project's `guild.yaml` over its built-in defaults |
+
+Writers SHOULD keep keys in the order the schema lists them, so diffs stay small, and MUST
+quote timestamps (`created: '2026-12-03T19:49:58Z'`) so YAML keeps them as strings. Unknown
+keys MUST be preserved by every writer: tools add their own (`runner`, `worktree`, ...).
+
+Task fields fall into three groups:
+
+| Group | Fields | Who writes them |
+|---|---|---|
+| Identity | `id`, `team`, `created`, `created_by` | Set once at creation, never changed |
+| Plan | `title`, `type`, `owner`, `priority`, `complexity`, `tags`, `milestone`, `depends_on`, `spec_refs`, `touches`, `criteria` text | The planner (`set`) or a person (`edit`, only while `backlog` or `ready`) |
+| State | `status`, `attempts`, `rejections`, `checks`, `branch`, `blocked_on`, `criteria[].done`, `updated` | Only the board, as the result of an outcome (section 5) |
+
+### 3.2 Body
+
+Free markdown written for a reader who has only this file and the repo. A task body SHOULD
+have a `## Description` section that says what to do, why, and where (files, services,
+glossary terms).
+
+Acceptance criteria live in the front matter `criteria` list. A writer MAY accept them as a
+checklist in the body on creation and move them to the front matter:
+
+```markdown
+## Acceptance criteria
+- [ ] Each one checkable by someone who was not in your session
+- [x] Checked ones are already verified
+```
+
+A reader that finds no `criteria` key MUST fall back to such a checklist in the body (older
+files keep them there). When showing a task to a person, tools SHOULD render `criteria` back
+into this checklist form.
+
+### 3.3 Comment log
+
+The log is append-only. An entry MUST NOT be edited or removed once written. Each entry is:
+
+```text
+### <timestamp> · <author> · <kind>
+
+<markdown text>
+```
+
+- The separator is ` · ` (space, U+00B7 MIDDLE DOT, space).
+- `<timestamp>` is UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+- `<author>` is `human`, `coordinator`, `template`, or for an agent
+  `<role> (<runner>/<model>)`, for example `engineer (claude/claude-sonnet-5-5)`. Naming the
+  model makes the record auditable: you can see which model wrote, reviewed and passed each
+  change.
+- `<kind>` is one of:
+  - an outcome that moved the task: `<verb> (<from> → <to>)`, e.g. `reject (review → ready)`.
+    The arrow is U+2192.
+  - `comment`, `set`, `edit`: no status change.
+  - a coordinator event: `checks`, `checks failed`, `merge conflict`, `needs_human`,
+    `decision approved`, `decision rejected`. These can change the status too, but carry no
+    arrow: the entry before them shows where the task was.
+- Entries are separated by one blank line and appear in time order.
+- A line is an entry heading only if it matches the form above (it starts `### ` and a
+  timestamp). Agents often structure long comments with their own `### For QA to verify`
+  headings; those are part of the comment's text. Writers SHOULD use `####` or lower inside
+  comments to keep the log easy to scan.
+
+Because the `(<from> → <to>)` suffix is regular, the full status history of a task can be
+recovered from the log alone:
+
+```sh
+grep -E '^### .* · .* \(.* → .*\)$' tasks/engineering/0001-*.md
+```
+
+## 4. Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> backlog
+    [*] --> ready
+    backlog --> ready: unblock
+    ready --> in_progress: start (coordinator claims)
+    in_progress --> review: submit
+    in_progress --> done: submit (type has no gates)
+    review --> qa: pass
+    review --> acceptance: pass
+    review --> done: pass
+    qa --> acceptance: pass
+    qa --> done: pass
+    acceptance --> done: pass
+    review --> ready: reject
+    qa --> ready: reject
+    acceptance --> ready: reject
+    in_progress --> blocked: block / out of attempts
+    ready --> blocked: block
+    review --> blocked: block / too many rejections
+    blocked --> ready: unblock
+    in_progress --> needs_human: decision request
+    needs_human --> ready: decision approved
+    needs_human --> blocked: decision rejected
+    done --> [*]
+    cancelled --> [*]
+```
+
+`qa` and `acceptance` gates are left out of some edges for readability: `block` and
+`decision request` apply to every open status, and `cancel` moves any status except `done` to
+`cancelled`.
+
+- **Gates** always run in the fixed order `review → qa → acceptance`, skipping those the
+  task's type does not list in `ticket_types.<type>.gates`. The role named for a gate is the
+  one that acts on the task while it sits there; otherwise the `owner` acts.
+- **Closed** statuses are `done` and `cancelled`. A closed task is never reopened: file a new
+  one that refers to it.
+- A task is **runnable** when its status is `ready` and every id in `depends_on` exists and is
+  `done`.
+
+## 5. Outcomes
+
+Agents and people MUST NOT write `status` or the other state fields directly. They record an
+outcome, and the board computes the next state, appends the comment, and saves the file in one
+step. This is what keeps many independent writers consistent.
+
+| Outcome | Allowed from | Moves to | Side effects |
+|---|---|---|---|
+| `create` | (new) | `backlog` or `ready` | Allocates the number; `attempts: 0` |
+| `start` | `ready` | `in_progress` | Claim by the coordinator; no comment |
+| `submit` | `in_progress` | first gate, else `done` | Coordinator MAY first run `checks` (5.1) |
+| `pass` | a gate | next gate, else `done` | |
+| `reject` | a gate | `ready` | `rejections += 1`, `attempts += 1`; `blocked` once `rejections > rejections_allowed` or `attempts >= max_attempts` |
+| `block` | `ready`, `in_progress`, a gate | `blocked` | Stops any agent working on it |
+| `unblock` | `blocked`, `needs_human`, `backlog` | `ready` (or straight back to a gate it already reached, if nothing changed since) | `attempts = rejections = 0`; clears `blocked_on` |
+| `cancel` | any open status | `cancelled` | Stops any agent working on it |
+| `comment` | any | (no move) | |
+| `check` / `uncheck` | any | (no move) | Sets `criteria[n].done` by 1-based number |
+| `set` | any | (no move) | Plan fields only; logged as `set` with the new values |
+| `edit` | `backlog`, `ready` | (no move) | A person's rewrite; rejected if the file changed since they read it |
+
+Every move into `done` MUST fail while any criterion is unchecked.
+
+Every outcome's comment SHOULD stand alone. A submit says what changed, in which paths, and how
+it was checked. A reject lists each defect with its location and what done looks like. A block
+says what stops the work and what was tried. A cancel says why, and where the work went instead.
+
+### 5.1 Coordinator events
+
+A coordinator that runs agents in their own git worktrees adds these:
+
+- **Checks.** After a submit it runs the project's deterministic `checks` in the owner's
+  worktree and stores the result in `checks`. On a pass it appends `checks` and the task goes on
+  to its gate. On a failure it appends `checks failed` with the output, keeps the work off main
+  on the branch named in `branch`, and returns the task to `ready` with a strike. No gate runs.
+- **Landing.** On every outcome it merges the agent's branch, task file included, into main.
+  A conflict appends `merge conflict`, keeps the branch in `branch`, and returns the task to its
+  owner, who merges main, resolves, and submits again.
+- **Run ended without an outcome.** An agent session that exits without `submit`, `pass`,
+  `reject` or `block` costs a strike.
+
+## 6. Writing safely
+
+Any process that changes a file MUST:
+
+1. Take an exclusive lock on `tasks/.lock` (`flock`) for the whole read-decide-write, including
+   number allocation. Decisions and the inbox use the same lock.
+2. Re-read the file under the lock. Never decide from a copy read earlier.
+3. Set `updated` to now.
+4. Write to a temporary file in the same folder (a dot-file that does not match the task name
+   pattern), then `rename` it over the original, so no reader ever sees half a file.
+
+`tasks/.lock` and the temporary files MUST be git-ignored.
+
+## 7. Commits
+
+Task files are committed with the work they describe, in the same commit, on the same branch.
+
+- Subject starts with the task id. Guild writes `<ID>: <title> [<stage> by <role>]` for a
+  run, and `<ID>: checks failed` or `<ID>: merge conflict recorded` for bookkeeping commits.
+- Body: the last comment, which is the outcome the commit records.
+- Trailer: `Guild-Run: <run id>`, naming the run's log directory (prompt, transcript, checks).
+
+So `git log --grep ENG-0007` lists every commit for a task, and `git log -- tasks/engineering/0007-*.md`
+shows each state it passed through, beside the code that moved it there.
+
+## 8. Decisions
+
+When the only way forward contradicts the specs, the config or the agent rules, an agent files
+a decision instead of proceeding:
+
+1. Allocate `decisions/NNNN-<slug>.md` with `status: pending`, `blocks: [task ids]`, and a body
+   that says what it wants to deviate from, why, what it costs, and which options stay inside
+   the rules.
+2. Move each open task in `blocks` to `needs_human`, set `blocked_on`, and append a
+   `needs_human` comment.
+3. Only a human resolves it: `approved` sends the tasks back to `ready`; `rejected` sends them
+   to `blocked` for the planner to rework. Both append to the decision and to each task, and
+   reset strikes.
+
+Work that does not depend on the answer carries on.
+
+## 9. Inbox
+
+The human writes to the planner without touching the board:
+
+1. A new message is `open`, with the text as its body and the first line as its `title`.
+2. The planner claims every open message at the start of a turn (`answering`), under the
+   lock, so two turns never answer the same one.
+3. It replies in the comment log (`reply`) and sets `answered`. If the turn fails, the message
+   goes back to `open`, or to `unanswered` with the reason.
+
+Actions the planner takes because of a message SHOULD cite it (`per MSG-0054`), so the chain
+from request to commit stays traceable.
+
+## 10. Projects
+
+On a board with several projects, each `tasks/<project>/` folder describes itself in
+`project.yaml` ([schema](schema/project.schema.json)). It holds what is true of the whole
+project rather than of any one task, so an agent can learn what it is working on without
+reading every task:
+
+```yaml
+# tasks/web/project.yaml
+name: Acme Notes web app
+prefix: WEB                       # WEB + team ENG -> WEB-ENG-0007
+description: The browser client. Talks to the backend's public API only.
+status: active                    # active | paused | done | archived
+lead: guildmaster                 # plans this project and triages its blocked tasks
+paths: [apps/web, packages/ui]    # where its code lives
+teams: [design, engineering, qa]  # who files tasks here
+depends_on: [backend]             # projects it builds on
+specs: [specs/web]
+links:
+  staging: https://staging.notes.acme.dev
+created: '2026-11-02T09:00:00Z'
+```
+
+- `name` and `prefix` are required. `prefix` MUST be unique in the repo and MUST NOT change once
+  the project has tasks, because it is part of their ids.
+- The project's `milestones.yaml` sits beside it. Milestones belong to one project; a task's
+  `milestone` names one from its own project's file.
+- `paths` say where the project's code lives. Tools MAY suggest them as a new task's `touches`
+  and MAY warn when a task touches code outside them. Projects MAY share paths (a shared UI
+  package, for example); scheduling still reserves `touches` across the whole board.
+- A task's `depends_on` MAY name a task in another project, by its full id. Project-level
+  `depends_on` is a summary for planners and dashboards; it orders nothing by itself.
+- `status: paused` means a scheduler starts no new task in the project; work already in progress
+  finishes. `done` and `archived` projects keep their files as the record.
+- Decisions and the inbox stay at the repo root, shared by every project: a decision's `blocks`
+  may name tasks in several projects.
+- The config, roles, ticket types and the lock are shared. Each project only chooses which teams
+  it uses.

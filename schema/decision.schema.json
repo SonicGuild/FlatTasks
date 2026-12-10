@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/decision.schema.json",
+  "title": "FlatTasks decision front matter",
+  "description": "The YAML front matter of decisions/NNNN-slug.md: a request to deviate from the specs or the project rules. Only a human resolves one.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "status",
+    "requested_by",
+    "blocks",
+    "created"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^DEC-[0-9]{4}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\n]+$"
+    },
+    "status": {
+      "description": "pending until a human approves or rejects it. Approved: the blocked tasks go back to ready. Rejected: they go to blocked, for the planner to rework inside the specs.",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ]
+    },
+    "requested_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "blocks": {
+      "description": "Tasks held in needs_human until this is answered.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)?-[0-9]{4}$"
+      },
+      "uniqueItems": true
+    },
+    "created": {
+      "$ref": "task.schema.json#/$defs/timestamp"
+    },
+    "updated": {
+      "$ref": "task.schema.json#/$defs/timestamp"
+    }
+  },
+  "additionalProperties": true
+}

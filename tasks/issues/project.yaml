@@ -1,0 +1,25 @@
+name: FlatTasks issues & proposals
+prefix: ISS
+description: Public issue board for requesting specification updates, JSON Schema changes, tooling improvements and documentation fixes.
+status: active
+lead: guildmaster
+paths:
+- SPEC.md
+- schema
+- skills
+- tools
+- site
+- example
+- README.md
+teams:
+- schema
+- tooling
+- docs
+- guildmaster
+specs:
+- SPEC.md
+- schema
+links:
+  site: https://flat-tasks.com
+  syntax: https://flat-tasks.com/syntax
+created: '2026-12-09T23:00:00Z'

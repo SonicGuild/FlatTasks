@@ -1,0 +1,2 @@
+- {id: 1, name: Local notes, goal: "A person can create, edit, search and export notes on one device, with no account"}
+- {id: 2, name: Sync and sharing, goal: "Notes written on one device appear on another within a minute, and a note can be shared read-only by link"}

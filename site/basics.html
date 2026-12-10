@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlatTasks: Basics</title>
+  <meta name="description" content="A walk through the life of one FlatTasks task: filed, claimed, submitted, rejected, fixed and accepted, with the file at each step.">
+  <link rel="canonical" href="https://flat-tasks.com/basics">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>FlatTasks</span><span class="brand-tagline">Simple task tracking built for AI</span></a>
+    <nav aria-label="Project">
+      <a href="/">Main</a>
+      <a href="basics" aria-current="page">Basics</a>
+      <a href="syntax">Syntax</a>
+      <a href="playground">Playground</a>
+      <a href="license">License</a>
+      <a class="nav-github" href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.63 7.63 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+    </nav>
+  </div>
+</header>
+<div class="page">
+
+
+<main>
+
+<p class="lede">This page follows one task from the moment it is filed to the moment it is
+accepted, showing what changes in the file at each step. For every rule, see
+<a href="syntax">Syntax</a>.</p>
+
+<p>The commands below use <code>ft</code>, the small tool that ships with the
+<a href="skills/flattasks/SKILL.md">agent skill</a>. Sonic Guild’s <code>guild ticket</code>
+takes the same verbs. Any tool that follows the rules will do; what matters is the file it
+leaves behind.</p>
+
+<div class="steps">
+
+<section class="step">
+<h3 id="file">File the task</h3>
+
+<p>The planner breaks a requirement into a piece of work one agent can finish in one session,
+says how to tell it is done, and names the paths it will change.</p>
+
+<pre><code>ft new engineering "Rename a note from the list" --type code --priority 2 \
+  --depends-on ENG-0001 --spec-refs specs/requirements/notes.md#REQ-NOTE-001 \
+  --touches src/ui/note-list -m - &lt;&lt;'EOF'
+## Description
+Let a person rename a note in place from the note list, without opening it.
+
+## Acceptance criteria
+- [ ] Double-clicking a title makes it editable; Enter saves, Escape cancels
+- [ ] An empty title is refused with a message, and the old title is kept
+EOF</code></pre>
+
+<p>The tool takes the next number in <code>tasks/engineering/</code>, writes the file and
+moves the checklist into the front matter, where criteria can be checked off one by one:</p>
+
+<pre><code>---
+id: ENG-0008
+title: Rename a note from the list
+team: engineering
+type: code
+status: ready
+owner: engineer
+priority: 2
+complexity: medium
+tags: []
+depends_on:
+- ENG-0001
+spec_refs:
+- specs/requirements/notes.md#REQ-NOTE-001
+touches:
+- src/ui/note-list
+attempts: 0
+created_by: guildmaster (codex/gpt-6.2-sol)
+created: '2026-12-10T09:00:00Z'
+criteria:
+- text: Double-clicking a title makes it editable; Enter saves, Escape cancels
+  done: false
+- text: An empty title is refused with a message, and the old title is kept
+  done: false
+updated: '2026-12-10T09:00:00Z'
+---
+
+# ENG-0008: Rename a note from the list
+
+## Description
+Let a person rename a note in place from the note list, without opening it.
+
+---
+
+## Comments</code></pre>
+
+<p>Nothing has happened yet, so the log is empty. The <code>owner</code> is a
+<em>role</em>, not a person or a session: whichever engineer agent is free will take it.</p>
+</section>
+
+<section class="step">
+<h3 id="find">Find work</h3>
+
+<p>An agent, or the coordinator running agents, looks for tasks that are <code>ready</code>,
+whose dependencies are all <code>done</code>, and whose <code>touches</code> don’t overlap work
+already in progress. That needs nothing more than <code>grep</code>, but the tool does the
+dependency and overlap checks too:</p>
+
+<pre><code>$ ft next --role engineer
+ENG-0008  p2  Rename a note from the list</code></pre>
+</section>
+
+<section class="step">
+<h3 id="claim">Claim it</h3>
+
+<pre><code>ft start ENG-0008</code></pre>
+
+<p>Under the lock, the tool re-reads the file, checks it is still <code>ready</code>, and
+changes one line: <code>status: in_progress</code>. If another agent got there first, the check
+fails and this one looks for something else. The claim <em>is</em> the status; there is no
+separate lock to leak.</p>
+</section>
+
+<section class="step">
+<h3 id="note">Leave a trail</h3>
+
+<p>Part way through, the agent notes anything its successor would need if this session were
+to end now:</p>
+
+<pre><code>ft comment ENG-0008 -m "Editing state lives in src/ui/note-list/rename.ts; the list
+re-renders from storage after save, so no local title copy is kept."</code></pre>
+
+<pre><code>### 2026-12-10T09:41:12Z · engineer (claude/claude-sonnet-5-5) · comment
+
+Editing state lives in src/ui/note-list/rename.ts; the list
+re-renders from storage after save, so no local title copy is kept.</code></pre>
+</section>
+
+<section class="step">
+<h3 id="submit">Submit</h3>
+
+<p>When the work is done, the owner checks the criteria it has verified and submits, saying
+what changed, where, and how it was checked:</p>
+
+<pre><code>ft check ENG-0008 1 2
+ft submit ENG-0008 -m "Added rename.ts and wired it into NoteList. Tests in
+rename.test.ts cover Enter, Escape and an empty title. Ran npm test."</code></pre>
+
+<p>The board, not the agent, decides where the task goes next: <code>code</code> tasks pass a
+<code>review</code> gate and then <code>acceptance</code>, so it moves to <code>review</code>:</p>
+
+<pre><code>### 2026-12-10T10:02:55Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+
+Added rename.ts and wired it into NoteList. Tests in rename.test.ts
+cover Enter, Escape and an empty title. Ran npm test.</code></pre>
+
+<p>The work and the task file are committed together, so the commit that adds
+<code>rename.ts</code> is the same commit that records the submit.</p>
+</section>
+
+<section class="step">
+<h3 id="reject">Get rejected</h3>
+
+<p>The reviewer, a different role and often a different model, finds a problem. A rejection
+lists each defect, where it is, and what done looks like:</p>
+
+<pre><code>### 2026-12-10T10:20:31Z · code-reviewer (agy/gemini-4-carbon) · reject (review → ready)
+
+1. A title of only spaces is accepted (rename.ts:31 checks length,
+   not trimmed length). Criterion 2 says empty titles are refused.
+2. Escape restores the title but leaves the input focused, so the
+   next key press edits it again (rename.ts:48). Blur on Escape.</code></pre>
+
+<p>The task goes back to <code>ready</code> for its owner, and the board counts a strike:
+<code>attempts: 1</code>, <code>rejections: 1</code>. If the task keeps failing, it blocks and
+goes to the planner instead of looping forever.</p>
+</section>
+
+<section class="step">
+<h3 id="resume">Pick it up cold</h3>
+
+<p>The next engineer session may be a different model on a different day. It reads the task
+and has everything: the brief, its own earlier note, what it submitted, and a numbered list of
+exactly what to fix. It fixes both, submits again, and the log grows:</p>
+
+<pre><code>### 2026-12-10T11:05:09Z · engineer (claude/claude-sonnet-5-5) · submit (in_progress → review)
+
+Fixed both review points: rename.ts:31 now trims before checking,
+with a test for a spaces-only title; Escape blurs the input
+(rename.ts:49), with a test.</code></pre>
+</section>
+
+<section class="step">
+<h3 id="accept">Pass the gates</h3>
+
+<pre><code>### 2026-12-10T11:18:40Z · code-reviewer (agy/gemini-4-carbon) · pass (review → acceptance)
+
+Both defects fixed and tested.
+
+### 2026-12-10T11:40:02Z · acceptance (claude/claude-opus-5-5) · pass (acceptance → done)
+
+Renamed a note from the list in the built app; Enter saved,
+Escape cancelled, an empty and a spaces-only title were refused.</code></pre>
+
+<p>The task is <code>done</code>. It could not have got there with a criterion unchecked.
+The file now holds the whole story, and <code>git log -- tasks/engineering/0008-*.md</code>
+shows each step beside the code it describes.</p>
+</section>
+
+</div>
+
+<h2 id="stuck">When things go wrong</h2>
+
+<dl>
+  <dt>Stuck</dt>
+  <dd><code>ft block ENG-0008 -m "..."</code> says what stops the work and what was tried. The
+  planner reads it and unblocks, re-plans, or cancels.</dd>
+  <dt>The only way forward breaks the rules</dt>
+  <dd><code>ft decision "Use S3 instead of WebDAV" --blocks ENG-0005 -m "..."</code> files a
+  request for a person. The named tasks wait in <code>needs_human</code>; everything else
+  carries on.</dd>
+  <dt>Not worth doing after all</dt>
+  <dd><code>ft cancel ENG-0007 -m "..."</code> closes it and says why, so nobody proposes it
+  again without knowing.</dd>
+  <dt>The plan was wrong</dt>
+  <dd><code>ft set ENG-0008 priority=1 owner=frontend-engineer</code> changes plan fields. The
+  change is logged as a <code>set</code> entry like any other.</dd>
+</dl>
+
+<h2 id="comments">Writing comments that work</h2>
+
+<p>Every comment is written for a reader who has only the task and the repo. Compare:</p>
+
+<table>
+  <tr><th></th><th>Doesn’t help the next reader</th><th>Does</th></tr>
+  <tr><td>Submit</td><td>“Done, tests pass.”</td><td>“Added <code>rename.ts</code>, wired into <code>NoteList</code>. Tests cover Enter, Escape, empty title. Ran <code>npm test</code>.”</td></tr>
+  <tr><td>Reject</td><td>“Validation is off, please fix.”</td><td>“1. Spaces-only title accepted (<code>rename.ts:31</code> checks length, not trimmed length).”</td></tr>
+  <tr><td>Block</td><td>“Can’t do this.”</td><td>“The list has no stable note ids to key the input on (<code>NoteList.tsx:12</code>). Adding them touches <code>src/storage</code>, outside this task’s <code>touches</code>.”</td></tr>
+</table>
+
+<h2 id="look">Looking around</h2>
+
+<pre><code>grep -h '^status:' tasks/*/*.md | sort | uniq -c        # the board at a glance
+grep -l '^status: needs_human' tasks/*/*.md              # waiting on a person
+grep -E '^### .* \(.* → .*\)$' tasks/*/*.md              # every status change
+git log --since=yesterday --stat -- tasks/               # what moved since yesterday</code></pre>
+
+<p>Next: the full rules, in <a href="syntax">Syntax</a>.</p>
+
+</main>
+</div>
+
+<footer class="sg-footer">
+  <span>Forged by <strong>Sonic Guild</strong> ⚒️</span>
+  <span class="sg-dot">·</span>
+  <a href="https://sonicguild.ai" target="_blank" rel="noopener">See the rest of the family →</a>
+</footer>
+<script src="highlight.js" defer></script>
+</body>
+</html>

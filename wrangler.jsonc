@@ -1,0 +1,24 @@
+// Cloudflare Workers static assets: serves dist/ (built by tools/build_site.sh) at flat-tasks.com.
+// No Worker script: every request is answered from the assets, with headers from dist/_headers.
+//   tools/build_site.sh && npx wrangler dev       preview at http://localhost:8787
+//   tools/build_site.sh && npx wrangler deploy    publish (CI does this on push to main)
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "flat-tasks",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // /basics serves basics.html; /basics.html redirects to /basics.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get dist/404.html with a real 404 status.
+    "not_found_handling": "404-page"
+  },
+  // Both flat-tasks.com and www.flat-tasks.com have proxied DNS records on the zone, so Worker
+  // routes attach directly to them.
+  "routes": [
+    { "pattern": "flat-tasks.com/*", "zone_name": "flat-tasks.com" },
+    { "pattern": "www.flat-tasks.com/*", "zone_name": "flat-tasks.com" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

@@ -1,0 +1,40 @@
+# Board configuration for the FlatTasks repository itself (tasks/issues/).
+project:
+  name: FlatTasks
+  slug: flattasks
+
+teams:
+  guildmaster: {prefix: GM}    # triage and planning
+  schema: {prefix: SCH}        # specification and JSON Schema proposals
+  tooling: {prefix: TOOL}      # ft.py, validator, editor and agent skill
+  docs: {prefix: DOCS}         # documentation, examples and flat-tasks.com
+
+ticket_types:
+  spec:
+    owner: spec-writer
+    gates: {review: spec-reviewer}
+    max_attempts: 2
+  code:
+    owner: engineer
+    gates: {review: code-reviewer}
+    rejections_allowed: 1
+  docs:
+    owner: docs-writer
+    gates: {review: spec-reviewer}
+  plan:
+    owner: guildmaster
+    gates: {}
+
+roles:
+  guildmaster: {}
+  spec-writer: {}
+  spec-reviewer: {}
+  engineer: {}
+  code-reviewer: {}
+  docs-writer: {}
+
+limits:
+  max_attempts: 3
+  max_parallel: 3
+  max_per_role: 2
+  allow_overlapping_touches: false

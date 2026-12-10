@@ -1,0 +1,3 @@
+# The board's own lock and atomic-write scratch files.
+tasks/.lock
+.*.tmp

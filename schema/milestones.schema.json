@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/milestones.schema.json",
+  "title": "FlatTasks milestones",
+  "description": "milestones.yaml: what ships on the way to launch, in order. tasks/milestones.yaml on a one-project board; tasks/<project>/milestones.yaml for each project otherwise. The first milestone with open tasks (or none planned yet) is the current one.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "name"
+    ],
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "goal": {
+        "description": "One sentence a person can check: what is true when this milestone is done.",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  }
+}

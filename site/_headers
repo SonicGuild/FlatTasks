@@ -1,0 +1,48 @@
+# Cloudflare static-asset headers for flat-tasks.com. Copied into dist/ by tools/build_site.sh.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# The playground's editor (CodeMirror) injects its own stylesheet at runtime, so this page allows
+# inline styles. Scripts stay 'self' only.
+/playground
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+# CSS and JS keep stable names, so cache for an hour rather than forever.
+/style.css
+  Cache-Control: public, max-age=3600
+/playground.js
+  Cache-Control: public, max-age=3600
+/highlight.js
+  Cache-Control: public, max-age=3600
+/render.js
+  Cache-Control: public, max-age=3600
+/editor.js
+  Cache-Control: public, max-age=86400
+/icon.svg
+  Cache-Control: public, max-age=86400
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+/themes.css
+  Cache-Control: public, max-age=3600
+
+# Schemas are fetched by validators and editors from other origins, by their $id.
+/schema/*
+  Content-Type: application/schema+json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+# Show the skill, the tool and the example board as text in the browser, not as downloads.
+/skills/*
+  Access-Control-Allow-Origin: *
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+/*.py
+  Content-Type: text/plain; charset=utf-8
+/*.yaml
+  Content-Type: text/plain; charset=utf-8

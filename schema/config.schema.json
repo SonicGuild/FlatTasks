@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/config.schema.json",
+  "title": "FlatTasks board configuration",
+  "description": "The part of the project config (guild.yaml in Guild) that the board itself reads. Real configs carry more keys (runners, checks, primers); those are allowed and ignored here.",
+  "type": "object",
+  "required": ["teams", "ticket_types", "roles"],
+  "properties": {
+    "project": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+      }
+    },
+    "teams": {
+      "description": "One folder under tasks/ per team. The prefix forms task ids (ENG -> ENG-0007).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9_-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "required": ["prefix"],
+        "properties": {
+          "prefix": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*$"}
+        }
+      }
+    },
+    "ticket_types": {
+      "description": "What kind of work a task is: who owns it by default and which gates it must pass.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["owner"],
+        "properties": {
+          "owner": {"description": "Default owner role.", "type": "string"},
+          "gates": {
+            "description": "Gate name -> role that clears it. Gates always run in the order review, qa, acceptance; a type with no gates goes straight to done on submit.",
+            "type": "object",
+            "propertyNames": {"enum": ["review", "qa", "acceptance"]},
+            "additionalProperties": {"type": "string"}
+          },
+          "skip_gates": {
+            "description": "Gates a project drops from an inherited default.",
+            "type": "array",
+            "items": {"enum": ["review", "qa", "acceptance"]}
+          },
+          "gate_fixes": {"description": "The gate may fix small defects itself and pass.", "type": "boolean"},
+          "rejections_allowed": {
+            "description": "Rejections that go back to the owner; the next one blocks the task for the planner.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_attempts": {"description": "Overrides limits.max_attempts for this type.", "type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "roles": {
+      "description": "Role name -> how to run it. The board only checks that owners and gate roles exist.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "object"}
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_attempts": {"type": "integer", "minimum": 1, "default": 3},
+        "max_parallel": {"type": "integer", "minimum": 1, "default": 3},
+        "max_per_role": {"type": "integer", "minimum": 0, "default": 2},
+        "allow_overlapping_touches": {
+          "description": "When true, touches only limits what an owner may edit; it no longer stops overlapping tasks from running together.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

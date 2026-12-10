@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/message.schema.json",
+  "title": "FlatTasks inbox message front matter",
+  "description": "The YAML front matter of inbox/NNNN-slug.md: a message from the human principal to the planning agent, answered in the comment log.",
+  "type": "object",
+  "required": ["id", "title", "status", "from", "created"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^MSG-[0-9]{4}$"},
+    "title": {
+      "description": "The first line of the message. Guild cuts it to 80 characters; older messages may be longer.",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "description": "open: waiting. answering: claimed by one agent turn, so no other turn answers it. answered: a reply is in the comments. unanswered: the turn failed; the reason is in the comments.",
+      "enum": ["open", "answering", "answered", "unanswered"]
+    },
+    "from": {"type": "string", "minLength": 1},
+    "attachments": {
+      "description": "Files stored beside the message (in Guild: .guild/attachments/<MSG-id>/).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "size"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "size": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "ran": {
+      "description": "Which agent answered, for the record: runner, model, effort, run id, start time, duration.",
+      "type": "object",
+      "properties": {
+        "runner": {"type": "string"},
+        "model": {"type": "string"},
+        "effort": {"type": "string"},
+        "run": {"type": "string"},
+        "started": {"$ref": "task.schema.json#/$defs/timestamp"},
+        "seconds": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "created": {"$ref": "task.schema.json#/$defs/timestamp"},
+    "updated": {"$ref": "task.schema.json#/$defs/timestamp"}
+  },
+  "additionalProperties": true
+}

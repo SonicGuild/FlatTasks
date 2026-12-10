@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlatTasks: Playground</title>
+  <meta name="description" content="Paste or edit a FlatTasks task file and see it rendered the way Sonic Guild shows a ticket, with any problems flagged.">
+  <link rel="canonical" href="https://flat-tasks.com/playground">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="themes.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>FlatTasks</span><span class="brand-tagline">Simple task tracking built for AI</span></a>
+    <nav aria-label="Project">
+      <a href="/">Main</a>
+      <a href="basics">Basics</a>
+      <a href="syntax">Syntax</a>
+      <a href="playground" aria-current="page">Playground</a>
+      <a href="license">License</a>
+      <a class="nav-github" href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.63 7.63 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+    </nav>
+  </div>
+</header>
+<div class="page wide">
+
+
+<main>
+
+<p class="lede">Edit a task file on the left and see it on the right, rendered the way Sonic
+Guild, Trac, Linear or GitHub would show it, with anything that breaks the
+<a href="syntax">rules</a> flagged.</p>
+
+<p>Everything runs in your browser; nothing is sent anywhere. For a whole board, use
+<code>tools/validate.py</code>, which also checks the rules that span files.</p>
+
+<div class="playground">
+  <section class="source" aria-label="Task file">
+    <div class="toolbar">
+      <div class="controls" role="group" aria-label="Load an example">
+        <span class="toolbar-label">Examples</span>
+        <button type="button" data-example="done">✓ Finished</button>
+        <button type="button" data-example="rejected">↩ Rejected</button>
+        <button type="button" data-example="broken">⚠ Broken</button>
+      </div>
+    </div>
+    <div class="editor-shell" id="editor">
+      <textarea id="input" class="editor-fallback" spellcheck="false" autocapitalize="off" autocomplete="off"
+        aria-label="Task file" aria-describedby="problems"></textarea>
+    </div>
+  </section>
+  <section class="rendered" aria-label="Rendered ticket">
+    <div class="toolbar theme-picker">
+      <div class="segmented" role="group" aria-label="Render the ticket as">
+        <span class="picker-label">Render as</span>
+        <button type="button" data-theme="guild" aria-pressed="true">Guild</button>
+        <button type="button" data-theme="trac" aria-pressed="false">Trac</button>
+        <button type="button" data-theme="linear" aria-pressed="false">Linear</button>
+        <button type="button" data-theme="github" aria-pressed="false">GitHub</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Ticket colour scheme">
+        <button type="button" data-mode="light" aria-pressed="true">☀ Light</button>
+        <button type="button" data-mode="dark" aria-pressed="false">☾ Dark</button>
+      </div>
+    </div>
+    <div id="problems" class="check" aria-live="polite"></div>
+    <article id="ticket" class="ticket"></article>
+  </section>
+</div>
+
+</main>
+</div>
+
+<footer class="sg-footer">
+  <span>Forged by <strong>Sonic Guild</strong> ⚒️</span>
+  <span class="sg-dot">·</span>
+  <a href="https://sonicguild.ai" target="_blank" rel="noopener">See the rest of the family →</a>
+</footer>
+<script src="highlight.js"></script>
+<script src="editor.js"></script>
+<script src="render.js"></script>
+<script src="playground.js"></script>
+</body>
+</html>

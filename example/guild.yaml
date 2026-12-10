@@ -1,0 +1,44 @@
+# Example board config for a small notes app. Only the keys the board reads are shown; a real
+# guild.yaml also defines runners, checks, primers and the rest of Guild's settings.
+project:
+  name: Acme Notes
+  slug: acme-notes
+
+teams:
+  guildmaster: {prefix: GM}    # planning and triage
+  specs: {prefix: SPEC}        # requirements and architecture
+  engineering: {prefix: ENG}   # code
+  qa: {prefix: QA}             # test automation
+
+ticket_types:
+  plan:
+    owner: guildmaster
+    gates: {}                  # no gates: submit goes straight to done
+  spec:
+    owner: spec-writer
+    gates: {review: spec-reviewer}
+    max_attempts: 2
+  code:
+    owner: engineer
+    gates: {review: code-reviewer, acceptance: acceptance}
+    gate_fixes: true
+    rejections_allowed: 1
+
+roles:
+  guildmaster: {runner: codex, model: gpt-6.2-sol, effort: medium}
+  spec-writer: {runner: claude, model: claude-sonnet-5-5, effort: medium}
+  spec-reviewer: {runner: agy, model: gemini-4-carbon, effort: low}
+  engineer: {runner: claude, model: claude-sonnet-5-5, effort: medium}
+  code-reviewer: {runner: agy, model: gemini-4-carbon, effort: medium}
+  acceptance: {runner: claude, model: claude-opus-5-5, effort: medium}
+  qa: {runner: claude, model: claude-sonnet-5-5, effort: medium}
+
+limits:
+  max_attempts: 3
+  max_parallel: 3
+  max_per_role: 2
+  allow_overlapping_touches: false
+
+checks:
+  - {name: typecheck, run: npm run typecheck}
+  - {name: unit, run: npm test}

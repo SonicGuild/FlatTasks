@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlatTasks: Syntax</title>
+  <meta name="description" content="The complete FlatTasks specification: layout, ids, file anatomy, every front matter field, the comment log, lifecycle, outcomes, locking, commits, decisions and the inbox.">
+  <link rel="canonical" href="https://flat-tasks.com/syntax">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>FlatTasks</span><span class="brand-tagline">Simple task tracking built for AI</span></a>
+    <nav aria-label="Project">
+      <a href="/">Main</a>
+      <a href="basics">Basics</a>
+      <a href="syntax" aria-current="page">Syntax</a>
+      <a href="playground">Playground</a>
+      <a href="license">License</a>
+      <a class="nav-github" href="https://github.com/SonicGuild/FlatTasks" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.63 7.63 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+    </nav>
+  </div>
+</header>
+<div class="page">
+
+
+<main>
+
+<ul class="toc">
+  <li><a href="#overview">Overview</a></li>
+  <li><a href="#layout">Layout</a></li>
+  <li><a href="#ids">Ids</a></li>
+  <li><a href="#anatomy">File anatomy</a></li>
+  <li><a href="#fields">Task fields</a></li>
+  <li><a href="#body">Body and criteria</a></li>
+  <li><a href="#log">The comment log</a></li>
+  <li><a href="#lifecycle">Lifecycle</a></li>
+  <li><a href="#outcomes">Outcomes</a></li>
+  <li><a href="#coordinator">Coordinator events</a></li>
+  <li><a href="#safety">Writing safely</a></li>
+  <li><a href="#commits">Commits</a></li>
+  <li><a href="#decisions">Decisions</a></li>
+  <li><a href="#inbox">Inbox</a></li>
+  <li><a href="#milestones">Milestones</a></li>
+  <li><a href="#projects">Projects</a></li>
+  <li><a href="#config">Config</a></li>
+</ul>
+
+<h2 id="overview">Overview</h2>
+
+<p>This page is the specification. <a href="/">Main</a> explains why FlatTasks is built this
+way; <a href="basics">Basics</a> shows it in use. The words MUST, MUST NOT, SHOULD and MAY
+have their usual <a href="https://www.rfc-editor.org/rfc/rfc2119">RFC 2119</a> meaning.</p>
+
+<p>Every file format has a schema in <a href="schema/task.schema.json"><code>schema/</code></a>.
+<a href="https://sonicguild.ai">Sonic Guild</a> is the reference implementation (it calls tasks
+<em>tickets</em>). Where this page and Guild disagree, Guild’s behaviour is what ships and this
+page has a bug.</p>
+
+<h2 id="layout">Layout</h2>
+
+<p>A board is the <code>tasks/</code> folder. It takes one of two shapes.</p>
+
+<h3>One project</h3>
+
+<p>The repo builds one thing, so the team folders sit directly in <code>tasks/</code>:</p>
+
+<pre><code>&lt;repo&gt;/
+├── guild.yaml                   config: teams, ticket types, roles, limits
+├── tasks/
+│   ├── milestones.yaml          optional, ordered milestones
+│   ├── .lock                    lock file, never committed
+│   └── &lt;team&gt;/
+│       └── NNNN-&lt;slug&gt;.md       one task
+├── decisions/
+│   └── NNNN-&lt;slug&gt;.md           requests that need a person’s answer
+└── inbox/
+    └── NNNN-&lt;slug&gt;.md           messages from a person to the planner</code></pre>
+
+<h3>Several projects</h3>
+
+<p>A repo that builds several things (a backend, a mobile app, a web app) gives each one a folder,
+with its own <code>project.yaml</code>, <code>milestones.yaml</code> and team folders:</p>
+
+<pre><code>&lt;repo&gt;/
+├── guild.yaml                   shared config
+├── tasks/
+│   ├── .lock                    one lock for the whole board
+│   ├── backend/
+│   │   ├── project.yaml         see Projects
+│   │   ├── milestones.yaml      this project’s milestones
+│   │   └── &lt;team&gt;/
+│   │       └── NNNN-&lt;slug&gt;.md
+│   ├── mobile/
+│   └── web/
+├── decisions/                   shared by every project
+└── inbox/</code></pre>
+
+<ul>
+  <li>A folder directly in <code>tasks/</code> that holds a <code>project.yaml</code> is a
+  <a href="#projects">project</a>. If any does, every folder in <code>tasks/</code> MUST be one:
+  the two shapes are not mixed.</li>
+  <li><code>&lt;team&gt;</code> MUST be a team named in the <a href="#config">config</a>, and one of
+  the project’s <code>teams</code> if it lists them.</li>
+  <li><code>NNNN</code> is four digits, zero-padded, unique within its folder. It MUST be one
+  more than the highest number already there. Numbers are never reused.</li>
+  <li><code>&lt;slug&gt;</code> is the title, lower-cased, with each run of characters other
+  than <code>a–z</code> and <code>0–9</code> replaced by <code>-</code>, trimmed of
+  <code>-</code>, and cut to 60 characters. It is set once and MUST NOT change when the title
+  does: the path is a permanent address that commits refer to.</li>
+  <li>Files whose names do not match <code>^\d{4}-.+\.md$</code> (a <code>README.md</code>, a
+  <code>.gitkeep</code>, a temporary file) are not tasks, and readers MUST ignore them.</li>
+  <li>Repos made before the folder was renamed keep their board in <code>todo/</code>. Readers
+  SHOULD look for <code>tasks/</code> first and fall back to <code>todo/</code>.</li>
+</ul>
+
+<h2 id="ids">Ids</h2>
+
+<table>
+  <tr><th>Kind</th><th>Form</th><th>Example</th><th>Numbered within</th></tr>
+  <tr><td>Task, one project</td><td><code>&lt;team prefix&gt;-NNNN</code></td><td><code>ENG-0007</code></td><td><code>tasks/&lt;team&gt;/</code></td></tr>
+  <tr><td>Task, several projects</td><td><code>&lt;project prefix&gt;-&lt;team prefix&gt;-NNNN</code></td><td><code>WEB-ENG-0007</code></td><td><code>tasks/&lt;project&gt;/&lt;team&gt;/</code></td></tr>
+  <tr><td>Decision</td><td><code>DEC-NNNN</code></td><td><code>DEC-0002</code></td><td><code>decisions/</code></td></tr>
+  <tr><td>Message</td><td><code>MSG-NNNN</code></td><td><code>MSG-0014</code></td><td><code>inbox/</code></td></tr>
+</table>
+
+<p>The number in the id MUST equal the number in the file name. Ids are compared without regard
+to case and are never reused, even after a task is cancelled. The project prefix keeps ids unique
+across the repo, so <code>depends_on</code>, decisions and commits can name a task in any
+project.</p>
+
+<h2 id="anatomy">File anatomy</h2>
+
+<p>Tasks, decisions and messages all have the same three parts:</p>
+
+<pre><code>---
+&lt;YAML front matter&gt;
+---
+
+&lt;body: markdown&gt;
+
+---
+
+## Comments
+
+&lt;comment log: zero or more entries&gt;</code></pre>
+
+<ol>
+  <li>The file MUST start with <code>---</code> on its own line. The front matter runs to the
+  next line that is exactly <code>---</code> and MUST parse as a YAML mapping.</li>
+  <li>The body follows. For tasks and decisions its first line SHOULD be <code># &lt;ID&gt;:
+  &lt;title&gt;</code>; for messages, <code># &lt;ID&gt;</code>.</li>
+  <li>The comment log starts at the first occurrence of the exact sequence
+  <code>\n---\n\n## Comments\n</code>. The body MUST NOT contain it. A file with no comments
+  still ends with it.</li>
+  <li>Files are UTF-8 with <code>\n</code> line endings, and end with a newline.</li>
+</ol>
+
+<p>Writers SHOULD keep front matter keys in the order the schema lists them, so diffs stay
+small, and MUST quote timestamps (<code>created: '2026-12-03T19:49:58Z'</code>) so YAML keeps
+them as strings. Writers MUST preserve keys they don’t know: tools add their own.</p>
+
+<h2 id="fields">Task fields</h2>
+
+<p>Schema: <a href="schema/task.schema.json"><code>task.schema.json</code></a>. Fields fall
+into three groups, by who may write them.</p>
+
+<h3>Identity: set once, never changed</h3>
+
+<table>
+  <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+  <tr><td><code>id</code></td><td>string</td><td><code>&lt;PREFIX&gt;-NNNN</code>; the prefix is the team’s, the number the file’s</td></tr>
+  <tr><td><code>team</code></td><td>string</td><td>The folder under <code>tasks/</code> that holds the file</td></tr>
+  <tr><td><code>created</code></td><td>timestamp</td><td>When it was filed</td></tr>
+  <tr><td><code>created_by</code></td><td>string</td><td><code>human</code>, <code>template</code>, or <code>&lt;role&gt; (&lt;runner&gt;/&lt;model&gt;)</code></td></tr>
+</table>
+
+<h3>Plan: changed by the planner, or by a person before work starts</h3>
+
+<table>
+  <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+  <tr><td><code>title</code></td><td>string</td><td>One line, an imperative outcome: “Add invoice PDF export”</td></tr>
+  <tr><td><code>type</code></td><td>string</td><td>A ticket type from the config; picks the default owner and the gates</td></tr>
+  <tr><td><code>owner</code></td><td>string</td><td>The role that does the work. A role, not a person or a session</td></tr>
+  <tr><td><code>priority</code></td><td>1–4</td><td>1 is first</td></tr>
+  <tr><td><code>complexity</code></td><td><code>low</code> | <code>medium</code> | <code>high</code></td><td>Sizing; a coordinator may give <code>high</code> a stronger model or more time</td></tr>
+  <tr><td><code>tags</code></td><td>list of strings</td><td>Free labels</td></tr>
+  <tr><td><code>milestone</code></td><td>integer or null</td><td>An id from <code>tasks/milestones.yaml</code></td></tr>
+  <tr><td><code>depends_on</code></td><td>list of ids</td><td>Tasks that must be <code>done</code> first. Real prerequisites only; MUST NOT form a cycle</td></tr>
+  <tr><td><code>spec_refs</code></td><td>list of strings</td><td>Paths, with optional <code>#anchor</code>, to the requirement this serves</td></tr>
+  <tr><td><code>touches</code></td><td>list of paths</td><td>Files or folders the owner may write. Empty means unknown: the task runs alone. <code>*</code> matches everything</td></tr>
+  <tr><td><code>criteria</code></td><td>list of <code>{text, done}</code></td><td>Acceptance criteria, numbered from 1. The text is plan; <code>done</code> is state</td></tr>
+</table>
+
+<h3>State: written only by the board, as the result of an outcome</h3>
+
+<table>
+  <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
+  <tr><td><code>status</code></td><td>enum</td><td>See <a href="#lifecycle">Lifecycle</a></td></tr>
+  <tr><td><code>attempts</code></td><td>integer</td><td>Failures since the last unblock: rejections, failed checks, runs that ended with no outcome</td></tr>
+  <tr><td><code>rejections</code></td><td>integer</td><td>Gate rejections since the last unblock</td></tr>
+  <tr><td><code>checks</code></td><td>list of <code>{name, ok, seconds}</code></td><td>Results of the deterministic checks on the last submit</td></tr>
+  <tr><td><code>branch</code></td><td>string</td><td>Work that exists but is not on main yet; the next run starts from it</td></tr>
+  <tr><td><code>blocked_on</code></td><td><code>DEC-NNNN</code></td><td>The decision a <code>needs_human</code> task waits on</td></tr>
+  <tr><td><code>updated</code></td><td>timestamp</td><td>Last write</td></tr>
+</table>
+
+<p>Timestamps are UTC, to the second, as <code>YYYY-MM-DDTHH:MM:SSZ</code>.</p>
+
+<h2 id="body">Body and criteria</h2>
+
+<p>The body is free markdown written for a reader who has only this file and the repo. A task
+SHOULD have a <code>## Description</code> that says what to do, why, and where.</p>
+
+<p>Criteria live in the front matter, where they can be checked one at a time. A tool MAY
+accept them as a checklist in the body when a task is created, and move them:</p>
+
+<pre><code>## Acceptance criteria
+- [ ] Each one checkable by someone who was not in your session
+- [x] A checked one is already verified</code></pre>
+
+<p>A reader that finds no <code>criteria</code> key MUST fall back to such a checklist in the
+body; older files keep them there. Tools SHOULD show criteria to people in this checklist
+form.</p>
+
+<h2 id="log">The comment log</h2>
+
+<p>The log is append-only. An entry MUST NOT be changed or removed once written. Each entry
+is a heading and a markdown text:</p>
+
+<pre><code>### &lt;timestamp&gt; · &lt;author&gt; · &lt;kind&gt;
+
+&lt;text&gt;</code></pre>
+
+<ul>
+  <li>The separator is space, <code>·</code> (U+00B7 MIDDLE DOT), space.</li>
+  <li><code>&lt;author&gt;</code> is <code>human</code>, <code>coordinator</code>, or an agent as
+  <code>&lt;role&gt; (&lt;runner&gt;/&lt;model&gt;)</code>, e.g. <code>engineer
+  (claude/claude-sonnet-5-5)</code>.</li>
+  <li><code>&lt;kind&gt;</code> is one of:
+    <ul>
+      <li>an outcome that moved the task: <code>&lt;verb&gt; (&lt;from&gt; → &lt;to&gt;)</code>,
+      e.g. <code>reject (review → ready)</code>, with → as U+2192;</li>
+      <li><code>comment</code>, <code>set</code> or <code>edit</code>, which move nothing;</li>
+      <li>a coordinator event: <code>checks</code>, <code>checks failed</code>, <code>merge
+      conflict</code>, <code>needs_human</code>, <code>decision approved</code>, <code>decision
+      rejected</code>. These may change the status but carry no arrow.</li>
+    </ul>
+  </li>
+  <li>Entries are in time order, separated by a blank line.</li>
+  <li>A line is an entry heading only if it starts with <code>### </code> and a timestamp. A
+  comment’s own headings are part of its text; writers SHOULD use <code>####</code> or lower for
+  them.</li>
+</ul>
+
+<p>Because the arrow is regular, a task’s whole status history can be recovered from its
+log:</p>
+
+<pre><code>grep -E '^### .* \(.* → .*\)$' tasks/engineering/0001-*.md</code></pre>
+
+<h2 id="lifecycle">Lifecycle</h2>
+
+<table>
+  <tr><th>Status</th><th>Means</th><th>Who acts</th></tr>
+  <tr><td><code>backlog</code></td><td>Planned, not ready to start</td><td>Planner</td></tr>
+  <tr><td><code>ready</code></td><td>Can start once its dependencies are done</td><td>Owner</td></tr>
+  <tr><td><code>in_progress</code></td><td>Claimed and being worked on</td><td>Owner</td></tr>
+  <tr><td><code>review</code>, <code>qa</code>, <code>acceptance</code></td><td>Waiting at a gate</td><td>The gate’s role</td></tr>
+  <tr><td><code>blocked</code></td><td>Stuck, or out of attempts</td><td>Planner</td></tr>
+  <tr><td><code>needs_human</code></td><td>Waiting on a decision</td><td>A person</td></tr>
+  <tr><td><code>done</code></td><td>Finished and accepted. Closed</td><td>Nobody</td></tr>
+  <tr><td><code>cancelled</code></td><td>Dropped, with the reason. Closed</td><td>Nobody</td></tr>
+</table>
+
+<ul>
+  <li><strong>Gates</strong> always run in the order <code>review → qa → acceptance</code>,
+  skipping those the task’s type doesn’t list. A type with no gates goes from
+  <code>in_progress</code> straight to <code>done</code>.</li>
+  <li><strong>Runnable</strong> means <code>ready</code> with every id in
+  <code>depends_on</code> existing and <code>done</code>.</li>
+  <li><strong>Closed</strong> tasks are never reopened. File a new task that refers to the old
+  one.</li>
+  <li>Two runnable tasks MAY run together only if their <code>touches</code> don’t overlap: no
+  path equals, contains or is contained by one in the other list, and neither list is empty.
+  A project MAY turn this off (<code>limits.allow_overlapping_touches</code>) when each agent
+  works in its own worktree and conflicts are resolved at merge.</li>
+</ul>
+
+<h2 id="outcomes">Outcomes</h2>
+
+<p>Nobody writes <code>status</code> or any other state field directly. A writer records an
+outcome; the board computes the new state, appends the entry, and saves the file, all in one
+locked step.</p>
+
+<table>
+  <tr><th>Outcome</th><th>From</th><th>To</th><th>Also</th></tr>
+  <tr><td><code>create</code></td><td>(new)</td><td><code>backlog</code> or <code>ready</code></td><td>Takes the next number; <code>attempts: 0</code></td></tr>
+  <tr><td><code>start</code></td><td><code>ready</code></td><td><code>in_progress</code></td><td>The claim. No entry</td></tr>
+  <tr><td><code>submit</code></td><td><code>in_progress</code></td><td>First gate, else <code>done</code></td><td></td></tr>
+  <tr><td><code>pass</code></td><td>A gate</td><td>Next gate, else <code>done</code></td><td></td></tr>
+  <tr><td><code>reject</code></td><td>A gate</td><td><code>ready</code></td><td>One strike: <code>attempts</code> and <code>rejections</code> +1. <code>blocked</code> once rejections exceed the type’s <code>rejections_allowed</code>, or attempts reach <code>max_attempts</code></td></tr>
+  <tr><td><code>block</code></td><td><code>ready</code>, <code>in_progress</code>, a gate</td><td><code>blocked</code></td><td>Stops any agent working on it</td></tr>
+  <tr><td><code>unblock</code></td><td><code>blocked</code>, <code>needs_human</code>, <code>backlog</code></td><td><code>ready</code>, or back to a gate it already reached</td><td>Resets <code>attempts</code> and <code>rejections</code>; clears <code>blocked_on</code></td></tr>
+  <tr><td><code>cancel</code></td><td>Any open status</td><td><code>cancelled</code></td><td>Stops any agent working on it</td></tr>
+  <tr><td><code>comment</code></td><td>Any</td><td>—</td><td></td></tr>
+  <tr><td><code>check</code>, <code>uncheck</code></td><td>Any</td><td>—</td><td>Sets <code>criteria[n].done</code>, numbered from 1</td></tr>
+  <tr><td><code>set</code></td><td>Any</td><td>—</td><td>Plan fields only; logged with the new values</td></tr>
+  <tr><td><code>edit</code></td><td><code>backlog</code>, <code>ready</code></td><td>—</td><td>A person’s rewrite; refused if the file changed since they read it</td></tr>
+</table>
+
+<p>Any move to <code>done</code> MUST fail while a criterion is unchecked.</p>
+
+<p>Each entry’s text SHOULD stand alone. A submit says what changed, in which paths, and how it
+was checked. A reject lists each defect, where it is, and what done looks like. A block says
+what stops the work and what was tried. A cancel says why, and where the work went instead.</p>
+
+<h2 id="coordinator">Coordinator events</h2>
+
+<p>A coordinator that runs agents in their own git worktrees adds:</p>
+
+<dl>
+  <dt>Checks</dt>
+  <dd>After a submit it runs the project’s deterministic checks (tests, lint, typecheck) in the
+  owner’s worktree and records them in <code>checks</code>. A pass appends <code>checks</code>
+  and the task goes on to its gate. A failure appends <code>checks failed</code> with the
+  output, keeps the work off main on the branch in <code>branch</code>, and sends the task back
+  to <code>ready</code> with a strike. No gate runs.</dd>
+  <dt>Landing</dt>
+  <dd>After each outcome it merges the agent’s branch, task file included, into main. A
+  conflict appends <code>merge conflict</code>, keeps the branch in <code>branch</code>, and
+  sends the task back to its owner, who merges main, resolves, and submits again.</dd>
+  <dt>No outcome</dt>
+  <dd>A session that ends without <code>submit</code>, <code>pass</code>, <code>reject</code> or
+  <code>block</code> costs a strike.</dd>
+</dl>
+
+<h2 id="safety">Writing safely</h2>
+
+<p>Any process that changes a file MUST:</p>
+
+<ol>
+  <li>hold an exclusive lock (<code>flock</code>) on <code>tasks/.lock</code> for the whole
+  read-decide-write, number allocation included. Decisions and the inbox use the same lock;</li>
+  <li>re-read the file under the lock, never deciding from an earlier copy;</li>
+  <li>set <code>updated</code>;</li>
+  <li>write a temporary dot-file in the same folder and <code>rename</code> it over the
+  original, so no reader ever sees half a file.</li>
+</ol>
+
+<p><code>tasks/.lock</code> and the temporary files MUST be git-ignored.</p>
+
+<h2 id="commits">Commits</h2>
+
+<p>Task files are committed with the work they describe, in the same commit, on the same
+branch.</p>
+
+<ul>
+  <li>The subject starts with the task id: <code>ENG-0007: Add invoice PDF export</code>.</li>
+  <li>The body is the entry the commit records.</li>
+  <li>An optional trailer names the run’s logs: <code>Guild-Run: 20261209T164207Z-ENG-0007-engineer</code>.</li>
+</ul>
+
+<p>Then <code>git log --grep ENG-0007</code> lists every commit for a task, and <code>git log --
+tasks/engineering/0007-*.md</code> shows each state it passed through.</p>
+
+<h2 id="decisions">Decisions</h2>
+
+<p>Schema: <a href="schema/decision.schema.json"><code>decision.schema.json</code></a>. When
+the only way forward contradicts the specs, the config or the agents’ rules, an agent files a
+decision instead of going ahead:</p>
+
+<ol>
+  <li>It creates <code>decisions/NNNN-&lt;slug&gt;.md</code> with <code>status: pending</code>,
+  <code>requested_by</code>, and <code>blocks</code> (task ids). The body says what it wants to
+  deviate from, why, what that costs, and which options stay within the rules.</li>
+  <li>Each open task in <code>blocks</code> moves to <code>needs_human</code>, with
+  <code>blocked_on</code> set and a <code>needs_human</code> entry.</li>
+  <li>Only a person resolves it. <code>approved</code> sends the tasks to <code>ready</code>;
+  <code>rejected</code> sends them to <code>blocked</code>, for the planner to rework within the
+  rules. Both reset strikes and are logged on the decision and on each task.</li>
+</ol>
+
+<h2 id="inbox">Inbox</h2>
+
+<p>Schema: <a href="schema/message.schema.json"><code>message.schema.json</code></a>. A person
+writes to the planner without touching the board:</p>
+
+<ol>
+  <li>A new message is <code>open</code>, with the text as its body and its first line as its
+  <code>title</code>.</li>
+  <li>The planner claims every open message at the start of a turn (<code>answering</code>),
+  under the lock, so no two turns answer the same one.</li>
+  <li>It replies in the log (<code>reply</code>) and sets <code>answered</code>. A failed turn
+  puts the message back to <code>open</code>, or to <code>unanswered</code> with the reason.</li>
+</ol>
+
+<p>Work done because of a message SHOULD cite it (“per MSG-0054”).</p>
+
+<h2 id="milestones">Milestones</h2>
+
+<p>Schema: <a href="schema/milestones.schema.json"><code>milestones.schema.json</code></a>.
+<code>milestones.yaml</code> lists what ships on the way to launch, in order. It sits beside the
+team folders: <code>tasks/milestones.yaml</code> on a one-project board, and
+<code>tasks/&lt;project&gt;/milestones.yaml</code> for each project otherwise.</p>
+
+<pre><code>- {id: 1, name: Local notes, goal: "Create, edit, search and export notes on one device"}
+- {id: 2, name: Sync and sharing, goal: "Notes appear on a second device within a minute"}</code></pre>
+
+<p>The current milestone is the first one with open tasks, or with none planned yet. Quote
+every <code>goal</code>: in a flow mapping, an unquoted comma ends the value.</p>
+
+<h2 id="projects">Projects</h2>
+
+<p>Schema: <a href="schema/project.schema.json"><code>project.schema.json</code></a>. On a board
+with several projects, each <code>tasks/&lt;project&gt;/project.yaml</code> holds what is true of the
+whole project rather than of any one task, so an agent learns what it is working on without
+reading every task:</p>
+
+<pre><code class="language-yaml"># tasks/web/project.yaml
+name: Acme Notes web app
+prefix: WEB                       # WEB + team ENG gives WEB-ENG-0007
+description: The browser client. Talks to the backend's public API only.
+status: active                    # active, paused, done or archived
+lead: guildmaster                 # plans the project and triages its blocked tasks
+paths: [apps/web, packages/ui]    # where its code lives
+teams: [design, engineering, qa]  # who files tasks here
+depends_on: [backend]             # projects it builds on
+specs: [specs/web]
+links:
+  staging: https://staging.notes.acme.dev
+created: '2026-11-02T09:00:00Z'</code></pre>
+
+<ul>
+  <li><code>name</code> and <code>prefix</code> are required. The prefix MUST be unique in the repo
+  and MUST NOT change once the project has tasks: it is part of their ids.</li>
+  <li>Milestones belong to one project. A task’s <code>milestone</code> names one from its own
+  project’s <code>milestones.yaml</code>.</li>
+  <li>Tools MAY suggest <code>paths</code> as a new task’s <code>touches</code>, and MAY warn when a
+  task touches code outside them. Scheduling still reserves <code>touches</code> across the whole
+  board, because projects can share code.</li>
+  <li>A task’s <code>depends_on</code> MAY name a task in another project by its full id.
+  Project-level <code>depends_on</code> is a summary for planners; it orders nothing.</li>
+  <li><code>status: paused</code> means no new task in the project is started; work in progress
+  finishes. <code>done</code> and <code>archived</code> projects keep their files as the record.</li>
+  <li>Decisions, the inbox, the config, roles, ticket types and the lock are shared by every
+  project.</li>
+</ul>
+
+<h2 id="config">Config</h2>
+
+<p>Schema: <a href="schema/config.schema.json"><code>config.schema.json</code></a>. The board
+reads four things from the project config (<code>guild.yaml</code> in Sonic Guild):</p>
+
+<pre><code>teams:
+  engineering: {prefix: ENG}
+  specs: {prefix: SPEC}
+
+ticket_types:
+  code:
+    owner: engineer
+    gates: {review: code-reviewer, acceptance: acceptance}
+    rejections_allowed: 1
+  spec:
+    owner: spec-writer
+    gates: {review: spec-reviewer}
+  plan:
+    owner: guildmaster
+    gates: {}
+
+roles:
+  engineer: {}
+  code-reviewer: {}
+  # ...
+
+limits:
+  max_attempts: 3
+  allow_overlapping_touches: false</code></pre>
+
+<p>A real config also says how to run each role (which agent CLI, model and effort) and which
+checks to run; the board ignores those keys.</p>
+
+</main>
+</div>
+
+<footer class="sg-footer">
+  <span>Forged by <strong>Sonic Guild</strong> ⚒️</span>
+  <span class="sg-dot">·</span>
+  <a href="https://sonicguild.ai" target="_blank" rel="noopener">See the rest of the family →</a>
+</footer>
+<script src="highlight.js" defer></script>
+</body>
+</html>

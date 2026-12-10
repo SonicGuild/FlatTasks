@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/project.schema.json",
+  "title": "FlatTasks project",
+  "description": "tasks/<project>/project.yaml: one project in a repo that holds several (backend, mobile, web, ...). The folder it sits in is the project; beside it are the project's milestones.yaml and one folder per team.",
+  "type": "object",
+  "required": ["name", "prefix"],
+  "properties": {
+    "name": {
+      "description": "Display name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "prefix": {
+      "description": "Goes in front of every task id in the project: prefix WEB and team prefix ENG give WEB-ENG-0003. Unique in the repo. Never changes once tasks exist.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*$"
+    },
+    "description": {
+      "description": "What the project is, in a sentence or two, for an agent that has never seen it.",
+      "type": "string"
+    },
+    "status": {
+      "description": "active: being worked on. paused: open tasks wait. done: shipped, kept for the record. archived: read-only history.",
+      "enum": ["active", "paused", "done", "archived"],
+      "default": "active"
+    },
+    "lead": {
+      "description": "The role (or person) who plans this project and triages its blocked tasks.",
+      "type": "string"
+    },
+    "paths": {
+      "description": "Repo-relative folders this project's code lives in. Tools may suggest them for a new task's touches, and warn when a task touches code outside them.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true
+    },
+    "teams": {
+      "description": "The teams (from the config) that file tasks here. Omit to allow every team.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+      "uniqueItems": true
+    },
+    "depends_on": {
+      "description": "Other projects (by folder name) whose work this one builds on, for planners and dashboards. Task-level ordering is still depends_on in each task.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$"},
+      "uniqueItems": true
+    },
+    "specs": {
+      "description": "Where this project's requirements and architecture live, so spec_refs and planners know where to look.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "links": {
+      "description": "Named links: staging URL, dashboard, design file, store listing, ...",
+      "type": "object",
+      "additionalProperties": {"type": "string", "format": "uri"}
+    },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "created": {"$ref": "task.schema.json#/$defs/timestamp"}
+  },
+  "additionalProperties": true
+}

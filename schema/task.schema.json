@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flat-tasks.com/schema/task.schema.json",
+  "title": "FlatTasks task front matter",
+  "description": "The YAML front matter of a task file at tasks/<team>/NNNN-slug.md, or tasks/<project>/<team>/NNNN-slug.md on a board with projects. The body and comment log are described in SPEC.md.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "team",
+    "type",
+    "status",
+    "owner",
+    "priority",
+    "complexity",
+    "depends_on",
+    "attempts",
+    "created_by",
+    "created"
+  ],
+  "properties": {
+    "id": {
+      "description": "<TEAM PREFIX>-<NNNN>, or <PROJECT PREFIX>-<TEAM PREFIX>-<NNNN> on a board with projects. The number is the file's four-digit prefix; the prefixes come from project.yaml and the config. Never changes.",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)?-[0-9]{4}$"
+    },
+    "title": {
+      "description": "One line, written as an imperative outcome (\"Add invoice PDF export\").",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\n]+$"
+    },
+    "team": {
+      "description": "The team folder that holds the file (tasks/<team>/, or tasks/<project>/<team>/). Must be a team in the config. Never changes.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "type": {
+      "description": "A ticket type from the project config. The type picks the default owner role and the gates the task must pass.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "status": {
+      "description": "Where the task is in its lifecycle. Agents never write it directly: they record an outcome (submit, pass, reject, block, ...) and the board works out the next status.",
+      "enum": [
+        "backlog",
+        "ready",
+        "in_progress",
+        "review",
+        "qa",
+        "acceptance",
+        "blocked",
+        "needs_human",
+        "done",
+        "cancelled"
+      ]
+    },
+    "owner": {
+      "description": "The role (not a person or session) that does the work. Gates are filled by the roles named for that type in the config.",
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "description": "1 is first, 4 is last.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "complexity": {
+      "description": "Sizing hint. A coordinator may use it to pick a stronger model or a longer timeout.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": []
+    },
+    "milestone": {
+      "description": "An id from the milestones.yaml beside the team folders (tasks/milestones.yaml, or tasks/<project>/milestones.yaml). Omit it, or set null, if the task belongs to no milestone.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "depends_on": {
+      "description": "Task ids that must be done before this one can start. On a board with projects these may name tasks in other projects. Only real prerequisites; never mere file overlap. Must not form a cycle.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/taskId"
+      },
+      "uniqueItems": true
+    },
+    "spec_refs": {
+      "description": "Paths, optionally with an #anchor, to the requirement or spec this task serves (e.g. specs/requirements/billing.md#REQ-BILL-012).",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": []
+    },
+    "touches": {
+      "description": "Repo-relative files or directories the owner may write to. The owner blocks rather than writes outside it. A scheduler may refuse to run two tasks at once when their lists overlap (same path, or one is the parent of the other). An empty list means 'could be anything' and the task runs alone. \"*\" matches everything.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": []
+    },
+    "criteria": {
+      "description": "Acceptance criteria, numbered from 1 in this order. A task cannot reach done while any is unchecked. Older files may keep them as a checklist under '## Acceptance criteria' in the body instead.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "text",
+          "done"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "attempts": {
+      "description": "Failed attempts since the last unblock: rejections, failed checks, runs that ended without an outcome. The task blocks when it reaches the type's max_attempts. Managed by the board.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "rejections": {
+      "description": "Gate rejections since the last unblock. Managed by the board.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "checks": {
+      "description": "Result of the deterministic checks (tests, lint, typecheck) the coordinator ran on the last submit. Managed by the coordinator.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "ok"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "branch": {
+      "description": "Set when work exists that is not on the main branch yet (a failed check or a merge conflict). The next run picks the work up from here. Managed by the coordinator.",
+      "type": "string",
+      "minLength": 1
+    },
+    "blocked_on": {
+      "description": "The decision id this task waits on while status is needs_human. Managed by the board.",
+      "type": "string",
+      "pattern": "^DEC-[0-9]{4}$"
+    },
+    "created_by": {
+      "description": "Who filed it: 'human', 'template', or '<role> (<runner>/<model>)' for an agent.",
+      "type": "string",
+      "minLength": 1
+    },
+    "created": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "updated": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "needs_human"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "blocked_on"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "done"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "properties": {
+                "done": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*(-[A-Z][A-Z0-9]*)?-[0-9]{4}$"
+    },
+    "timestamp": {
+      "description": "UTC, second precision, ISO 8601 with a Z suffix. Quoted in YAML so it stays a string.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    }
+  }
+}
