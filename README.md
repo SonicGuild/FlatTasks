@@ -34,6 +34,7 @@ This repo defines the format, powers the documentation website at [flat-tasks.co
 ```text
 tasks/
 ├── README.md                         # explains that this repo uses FlatTasks
+├── config.yaml                       # board options (enforce_status_transitions: true)
 ├── default/                          # base catch-all project (short ids: ENG-0001)
 │   ├── project.yaml
 │   ├── milestones.yaml
@@ -236,7 +237,7 @@ Install the `ft` CLI from PyPI (`pip install flat-tasks` or `uv tool install fla
 
 ```sh
 uv tool install flat-tasks       # or: pip install flat-tasks
-ft init                          # scaffold tasks/README.md, tasks/default/, guild.yaml and .gitignore
+ft init                          # scaffold tasks/README.md, tasks/config.yaml, tasks/default/, guild.yaml and .gitignore
 ft init --project Web --prefix WEB  # optional: add sibling project tasks/web/
 ft next --role engineer          # list runnable tasks
 ft validate                      # validate every task, project and schema rule

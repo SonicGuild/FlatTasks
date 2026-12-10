@@ -69,6 +69,7 @@ PLAN_LOCKED = {"id", "team", "status", "attempts", "rejections", "checks", "crea
 
 # The same defaults Sonic Guild ships; a project's guild.yaml is merged over them.
 DEFAULTS = {
+    "enforce_status_transitions": True,
     "teams": {"guildmaster": {"prefix": "GM"}, "specs": {"prefix": "SPEC"}, "engineering": {"prefix": "ENG"},
               "design": {"prefix": "DES"}, "qa": {"prefix": "QA"}, "sales": {"prefix": "SALES"},
               "docs": {"prefix": "DOCS"}, "guild": {"prefix": "GUILD"}},
@@ -195,8 +196,11 @@ class Board:
         self.root = root
         # The board is tasks/; repos made before the rename keep todo/, which is still used.
         self.tasks = next((root / n for n in ("tasks", "todo") if (root / n).is_dir()), root / "tasks")
-        config = root / "guild.yaml"
-        self.cfg = merge(DEFAULTS, yaml.safe_load(config.read_text()) if config.is_file() else {})
+        cfg = dict(DEFAULTS)
+        for config_path in (root / "guild.yaml", self.tasks / "config.yaml"):
+            if config_path.is_file():
+                cfg = merge(cfg, yaml.safe_load(config_path.read_text()) or {})
+        self.cfg = cfg
 
     @contextmanager
     def lock(self):
@@ -544,8 +548,11 @@ def cmd_set(board: Board, args) -> None:
         if not sep:
             raise BoardError(f"expected key=value, got {pair!r}")
         changes[key.strip()] = yaml.safe_load(value)
-    if bad := PLAN_LOCKED & changes.keys():
+    locked = PLAN_LOCKED if board.cfg.get("enforce_status_transitions", True) else (PLAN_LOCKED - {"status"})
+    if bad := locked & changes.keys():
         raise BoardError(f"cannot set {', '.join(sorted(bad))}: state changes only through outcomes")
+    if "status" in changes and changes["status"] not in STATUSES:
+        raise BoardError(f"unknown status {changes['status']!r}; expected one of {', '.join(STATUSES)}")
     with board.lock():
         doc = board.get(args.id)
         if "criteria" in changes:

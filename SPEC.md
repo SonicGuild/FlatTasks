@@ -17,6 +17,7 @@ moving existing files or changing folder depth:
 ├── guild.yaml                     shared config: teams, ticket types, roles, limits
 ├── tasks/
 │   ├── README.md                  explains that the repo uses FlatTasks
+│   ├── config.yaml                board options (e.g. enforce_status_transitions: true)
 │   ├── .lock                      one lock for the whole board, never committed
 │   ├── default/                   base project (catch-all when no project is specified)
 │   │   ├── project.yaml           project metadata (section 10)
@@ -44,6 +45,8 @@ moving existing files or changing folder depth:
   (for example `ft new engineering "..."`), the task is filed in `tasks/default/<team>/`.
 - `tasks/README.md` SHOULD sit at the top of `tasks/`, giving humans and unfamiliar agents a
   brief overview of the board.
+- `tasks/config.yaml` holds board-level options (section 11), layered over `guild.yaml` when
+  present.
 - `<team>` MUST be a key of `teams` in the config, and, if the project lists `teams`, one of those.
 - `NNNN` is a four-digit, zero-padded number, unique within its folder. It MUST be one more
   than the highest number already in that folder (gaps left by deleted files are not reused).
@@ -110,7 +113,7 @@ Validated by the JSON Schemas in [`schema/`](schema/):
 | `inbox/NNNN-*.md` | [`message.schema.json`](schema/message.schema.json) |
 | `tasks/<project>/milestones.yaml` | [`milestones.schema.json`](schema/milestones.schema.json) |
 | `tasks/<project>/project.yaml` | [`project.schema.json`](schema/project.schema.json) |
-| `guild.yaml` (board keys) | [`config.schema.json`](schema/config.schema.json), applied to the effective config: Guild merges a project's `guild.yaml` over its built-in defaults |
+| `tasks/config.yaml` and `guild.yaml` | [`config.schema.json`](schema/config.schema.json); `tasks/config.yaml` overrides `guild.yaml` and built-in defaults |
 
 Writers SHOULD keep keys in the order the schema lists them, so diffs stay small, and MUST
 quote timestamps (`created: '2026-12-03T19:49:58Z'`) so YAML keeps them as strings. Unknown
@@ -374,3 +377,18 @@ created: '2026-11-02T09:00:00Z'
   may name tasks in several projects.
 - The config, roles, ticket types and the lock are shared. Each project only chooses which teams
   it uses.
+
+## 11. Board configuration (`tasks/config.yaml`)
+
+`tasks/config.yaml` configures board-wide options (and MAY also define or override `teams`,
+`ticket_types`, `roles` and `limits`, layered on top of `guild.yaml` if one exists at the repo
+root):
+
+```yaml
+# tasks/config.yaml
+enforce_status_transitions: true
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `enforce_status_transitions` | `true` | When `true`, a task's current `status` MUST reflect the `[<prev_state> -> <new_state>]` status transitions in its `## Comments` log, and `ft set` refuses direct `status` edits. When `false`, the current ticket `status` is not required to match comment transitions. |

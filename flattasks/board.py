@@ -23,6 +23,7 @@ PLAN_LOCKED = {
 }
 
 DEFAULTS = {
+    "enforce_status_transitions": True,
     "teams": {
         "guildmaster": {"prefix": "GM"},
         "specs": {"prefix": "SPEC"},
@@ -152,8 +153,11 @@ class Board:
     def __init__(self, root: Path):
         self.root = root
         self.tasks = next((root / n for n in ("tasks", "todo") if (root / n).is_dir()), root / "tasks")
-        config = root / "guild.yaml"
-        self.cfg = merge(DEFAULTS, yaml.safe_load(config.read_text(encoding="utf-8")) if config.is_file() else {})
+        cfg = dict(DEFAULTS)
+        for config_path in (root / "guild.yaml", self.tasks / "config.yaml"):
+            if config_path.is_file():
+                cfg = merge(cfg, yaml.safe_load(config_path.read_text(encoding="utf-8")) or {})
+        self.cfg = cfg
 
     @contextmanager
     def lock(self):

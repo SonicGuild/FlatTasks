@@ -18,7 +18,7 @@ Every change is an outcome applied under the board lock, with the next status wo
 from the task's type, as the specification describes.
 
 Setup & verification
-  ft init [--project NAME --prefix PFX]             scaffold tasks/README.md, tasks/default/, guild.yaml
+  ft init [--project NAME --prefix PFX]             scaffold tasks/config.yaml, tasks/default/, guild.yaml
   ft validate [DIR] [--defaults FILE]               validate board against JSON Schemas and rules
 
 Reading
@@ -136,6 +136,14 @@ def cmd_init(board: Board, args) -> None:
     readme_path = tasks_dir / "README.md"
     if not readme_path.exists():
         readme_path.write_text(TASKS_README, encoding="utf-8")
+
+    tasks_cfg_path = tasks_dir / "config.yaml"
+    if not tasks_cfg_path.exists():
+        tasks_cfg_path.write_text(
+            "# FlatTasks board options (https://flat-tasks.com/syntax#config)\n"
+            "enforce_status_transitions: true\n",
+            encoding="utf-8",
+        )
 
     cfg_path = root / "guild.yaml"
     if not cfg_path.exists():
@@ -368,8 +376,11 @@ def cmd_set(board: Board, args) -> None:
         if not sep:
             raise BoardError(f"expected key=value, got {pair!r}")
         changes[key.strip()] = yaml.safe_load(value)
-    if bad := PLAN_LOCKED & changes.keys():
+    locked = PLAN_LOCKED if board.cfg.get("enforce_status_transitions", True) else (PLAN_LOCKED - {"status"})
+    if bad := locked & changes.keys():
         raise BoardError(f"cannot set {', '.join(sorted(bad))}: state changes only through outcomes")
+    if "status" in changes and changes["status"] not in STATUSES:
+        raise BoardError(f"unknown status {changes['status']!r}; expected one of {', '.join(STATUSES)}")
     with board.lock():
         doc = board.get(args.id)
         if "criteria" in changes:

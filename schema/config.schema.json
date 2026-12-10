@@ -2,10 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flat-tasks.com/schema/config.schema.json",
   "title": "FlatTasks board configuration",
-  "description": "The part of the project config (guild.yaml in Guild) that the board itself reads. Real configs carry more keys (runners, checks, primers); those are allowed and ignored here.",
+  "description": "Configuration for a FlatTasks board in tasks/config.yaml (and the board keys of guild.yaml). Unknown keys from external runners or coordinators are allowed and ignored.",
   "type": "object",
-  "required": ["teams", "ticket_types", "roles"],
   "properties": {
+    "enforce_status_transitions": {
+      "description": "When true (default), a task's current status must reflect the [prev -> next] status transitions in its comment log. When false, ticket status is not required to match comment transitions.",
+      "type": "boolean",
+      "default": true
+    },
     "project": {
       "type": "object",
       "properties": {

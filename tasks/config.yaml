@@ -1,0 +1,2 @@
+# FlatTasks board options (https://flat-tasks.com/syntax#config)
+enforce_status_transitions: true

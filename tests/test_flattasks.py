@@ -36,6 +36,7 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
     assert run_ft(tmp_path, "init", "--name", "Acme") == 0
     assert (tmp_path / "guild.yaml").is_file()
     assert (tmp_path / "tasks" / "README.md").is_file()
+    assert (tmp_path / "tasks" / "config.yaml").is_file()
     assert (tmp_path / "tasks" / "default" / "project.yaml").is_file()
     assert (tmp_path / "tasks" / "default" / "milestones.yaml").is_file()
 
@@ -165,3 +166,36 @@ def test_backwards_compatible_todo_folder(tmp_path: Path):
     (tmp_path / "todo").mkdir()
     assert run_ft(tmp_path, "new", "engineering", "Legacy board task", "-m", "desc") == 0
     assert (tmp_path / "todo" / "engineering" / "0001-legacy-board-task.md").is_file()
+
+
+def test_enforce_status_transitions_config(tmp_path: Path):
+    assert run_ft(tmp_path, "init", "--name", "Acme") == 0
+    cfg_file = tmp_path / "tasks" / "config.yaml"
+    assert "enforce_status_transitions: true" in cfg_file.read_text(encoding="utf-8")
+
+    assert run_ft(tmp_path, "new", "engineering", "Ship widget", "-m", "## Description\nShip it.") == 0
+    assert run_ft(tmp_path, "start", "ENG-0001") == 0
+    assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "Ready for review") == 0
+
+    # Manually change status to done while last comment transition went to review:
+    # must fail under default enforce_status_transitions: true.
+    doc = Board(tmp_path).get("ENG-0001")
+    raw = doc.path.read_text(encoding="utf-8")
+    doc.path.write_text(raw.replace("status: review", "status: done", 1), encoding="utf-8")
+    errors_strict, _, _ = validate_board(tmp_path)
+    assert any("status is done but the last move in the log went to review" in e for e in errors_strict)
+
+    # With enforce_status_transitions: false in tasks/config.yaml, current ticket status
+    # is not required to match comment transitions (and ft set can update status).
+    cfg_file.write_text("enforce_status_transitions: false\n", encoding="utf-8")
+    errors_relaxed, _, _ = validate_board(tmp_path)
+    assert errors_relaxed == []
+    assert run_ft(tmp_path, "set", "ENG-0001", "status=acceptance") == 0
+    assert Board(tmp_path).get("ENG-0001").status == "acceptance"
+    errors_after_set, _, _ = validate_board(tmp_path)
+    assert errors_after_set == []
+
+    # Invalid type in tasks/config.yaml is caught by config.schema.json
+    cfg_file.write_text("enforce_status_transitions: not-a-bool\n", encoding="utf-8")
+    errors_bad_cfg, _, _ = validate_board(tmp_path)
+    assert any("enforce_status_transitions" in e and "boolean" in e for e in errors_bad_cfg)

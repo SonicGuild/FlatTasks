@@ -140,19 +140,60 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
         return {m.get("id") for m in data if isinstance(m, dict)}
 
     v = validators()
-    config_path = root / "guild.yaml"
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) if config_path.is_file() else None
-    if config is not None and defaults is not None:
-        config = merge(yaml.safe_load(defaults.read_text(encoding="utf-8")) or {}, config)
-    if config is None:
-        fail(config_path, "not found; cross-checks against teams, types and roles are skipped")
-    else:
-        check_schema(v["config"], config, config_path)
-
     board_dir = next((root / n for n in ("tasks", "todo") if (root / n).is_dir()), root / "tasks")
     if not board_dir.is_dir():
         fail(board_dir, "no tasks/ (or todo/) directory found")
         return errors, 0, 0
+
+    guild_cfg_path = root / "guild.yaml"
+    tasks_cfg_path = board_dir / "config.yaml"
+    guild_cfg = None
+    if guild_cfg_path.is_file():
+        try:
+            guild_cfg = yaml.safe_load(guild_cfg_path.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError as error:
+            fail(guild_cfg_path, f"not valid YAML: {error}")
+            guild_cfg = {}
+        if not isinstance(guild_cfg, dict):
+            fail(guild_cfg_path, "config is not a YAML mapping")
+            guild_cfg = {}
+        else:
+            if defaults is not None:
+                guild_cfg = merge(yaml.safe_load(defaults.read_text(encoding="utf-8")) or {}, guild_cfg)
+            check_schema(v["config"], guild_cfg, guild_cfg_path)
+
+    tasks_cfg = None
+    if tasks_cfg_path.is_file():
+        try:
+            tasks_cfg = yaml.safe_load(tasks_cfg_path.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError as error:
+            fail(tasks_cfg_path, f"not valid YAML: {error}")
+            tasks_cfg = {}
+        if not isinstance(tasks_cfg, dict):
+            fail(tasks_cfg_path, "config is not a YAML mapping")
+            tasks_cfg = {}
+        else:
+            check_schema(v["config"], tasks_cfg, tasks_cfg_path)
+
+    merged_cfg: dict = {}
+    if guild_cfg is not None:
+        merged_cfg = merge(merged_cfg, guild_cfg)
+    if tasks_cfg is not None:
+        merged_cfg = merge(merged_cfg, tasks_cfg)
+
+    enforce_transitions = bool(merged_cfg.get("enforce_status_transitions", True))
+
+    config: dict | None = None
+    if guild_cfg is None and (tasks_cfg is None or not any(k in tasks_cfg for k in ("teams", "ticket_types", "roles"))):
+        fail(guild_cfg_path, "not found; cross-checks against teams, types and roles are skipped")
+    else:
+        missing_keys = [k for k in ("teams", "ticket_types", "roles") if not isinstance(merged_cfg.get(k), dict) or not merged_cfg.get(k)]
+        if missing_keys:
+            where = tasks_cfg_path if guild_cfg is None else guild_cfg_path
+            for k in missing_keys:
+                fail(where, f"(root): {k!r} is a required property")
+        else:
+            config = merged_cfg
 
     subdirs = sorted(p for p in board_dir.iterdir() if p.is_dir())
     with_proj = [p for p in subdirs if (p / "project.yaml").is_file()]
@@ -243,7 +284,7 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                         fail(path, f"unknown status in transition [{tag}]")
                     expected = move[2]
             status = meta.get("status")
-            if expected and status != expected and not (expected == "ready" and status == "in_progress"):
+            if enforce_transitions and expected and status != expected and not (expected == "ready" and status == "in_progress"):
                 fail(path, f"status is {status} but the last move in the log went to {expected}")
 
     for task_id, (path, meta, _) in tasks.items():

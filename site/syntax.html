@@ -72,6 +72,7 @@ moving existing files or changing folder depth:</p>
 ├── guild.yaml                   shared config: teams, ticket types, roles, limits
 ├── tasks/
 │   ├── README.md                explains that the repo uses FlatTasks
+│   ├── config.yaml              board options (see Config)
 │   ├── .lock                    one lock for the whole board, never committed
 │   ├── default/                 base catch-all project (when no project is specified)
 │   │   ├── project.yaml         see Projects
@@ -452,8 +453,23 @@ created: '2026-11-02T09:00:00Z'</code></pre>
 
 <h2 id="config">Config</h2>
 
-<p>Schema: <a href="schema/config.schema.json"><code>config.schema.json</code></a>. The board
-reads four things from the project config (<code>guild.yaml</code> in Sonic Guild):</p>
+<p>Schema: <a href="schema/config.schema.json"><code>config.schema.json</code></a>.
+<code>tasks/config.yaml</code> holds board-level options, layered on top of
+<code>guild.yaml</code> when present:</p>
+
+<pre><code class="language-yaml"># tasks/config.yaml
+enforce_status_transitions: true   # default: true</code></pre>
+
+<ul>
+  <li><code>enforce_status_transitions</code> (boolean, default <code>true</code>): when
+  <code>true</code>, a task’s current <code>status</code> MUST reflect the
+  <code>[&lt;prev_state&gt; -&gt; &lt;new_state&gt;]</code> status transitions in its comment log.
+  When <code>false</code>, the ticket’s current <code>status</code> is not required to match
+  comment status transitions.</li>
+</ul>
+
+<p>The board also reads team prefixes, ticket types, roles and limits (from
+<code>tasks/config.yaml</code> or <code>guild.yaml</code>):</p>
 
 <pre><code>teams:
   engineering: {prefix: ENG}

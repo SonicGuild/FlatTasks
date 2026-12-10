@@ -214,7 +214,7 @@
       if (!e.text && !hasData) problems.push(`The entry at ${e.when} has no text or YAML block. Every entry says something a later reader needs.`);
     }
     if (expected && meta.status !== expected && !(expected === "ready" && meta.status === "in_progress")) {
-      problems.push(`\`status\` is ${meta.status}, but the last move in the log went to ${expected}. Status is set by recording an outcome, never by hand.`);
+      problems.push(`\`status\` is ${meta.status}, but the last move in the log went to ${expected}. Status is set by recording an outcome (or set \`enforce_status_transitions: false\` in \`tasks/config.yaml\` to relax this rule).`);
     }
   }
 
