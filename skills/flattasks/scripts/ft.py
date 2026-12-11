@@ -18,17 +18,17 @@ Working (the owner)
   ft start ID [-m TEXT]                             claim a ready task ([ready -> in_progress])
   ft comment ID -m TEXT                             add a note
   ft check ID 1 3 | all      ft uncheck ID 2        tick acceptance criteria
-  ft submit ID -m TEXT                              finished: to the first gate, or done
+  ft submit ID [--check 1,3|all] [--no-rereview] -m TEXT  finished: to the first gate, or done
   ft block ID -m TEXT                               stuck: to the planner
 
 Gates (reviewers)
-  ft pass ID -m TEXT                                to the next gate, or done
+  ft pass ID [--check 1,3|all] -m TEXT              to the next gate, or done
   ft reject ID -m TEXT                              back to the owner, one strike
 
 Planning & human edits
   ft new [PROJECT/]TEAM TITLE [--type T] [--priority N] [--complexity C] [--owner ROLE]
          [--status backlog|ready] [--depends-on IDS] [--spec-refs REFS] [--touches PATHS]
-         [--milestone N] [--tags TAGS] -m TEXT     (lists are comma-separated)
+         [--skip-gates GATES] [--milestone N] [--tags TAGS] -m TEXT (lists are comma-separated)
   ft edit ID [--editor CMD] [-m TEXT]               edit plan fields & body in $EDITOR (backlog/ready only)
   ft set ID key=value ...                           plan fields only; values are YAML
   ft unblock ID [--to GATE] -m TEXT
@@ -84,12 +84,12 @@ PLAN_LOCKED = {
 }
 EDITABLE_PLAN_FIELDS = (
     "title", "type", "owner", "priority", "complexity", "tags", "milestone",
-    "depends_on", "spec_refs", "touches", "criteria",
+    "depends_on", "spec_refs", "touches", "skip_gates", "criteria",
 )
 
 BASE_OPTIONS = {
     "enforce_status_transitions": True,
-    "limits": {"max_attempts": 3, "max_parallel": 3, "max_per_role": 2, "allow_overlapping_touches": False},
+    "limits": {"max_attempts": 3, "max_parallel": 3, "max_per_role": 2, "allow_overlapping_touches": True},
 }
 
 DEFAULTS = {
@@ -100,14 +100,16 @@ DEFAULTS = {
         "docs": {"prefix": "DOCS"}, "guild": {"prefix": "GUILD"},
     },
     "ticket_types": {
-        "code": {"owner": "engineer", "gates": {"review": "code-reviewer", "acceptance": "acceptance"},
-                 "rejections_allowed": 1},
-        "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "max_attempts": 2},
-        "design": {"owner": "designer", "gates": {"acceptance": "acceptance"}},
-        "research": {"owner": "product-researcher", "gates": {"review": "guildmaster"}},
-        "docs": {"owner": "docs-writer", "gates": {"review": "qa"}},
+        "code": {"owner": "engineer", "gates": {"review": "code-reviewer"},
+                 "gate_fixes": True, "rejections_allowed": 1},
+        "feature": {"owner": "engineer", "gates": {"review": "code-reviewer", "acceptance": "acceptance"},
+                    "gate_fixes": True, "rejections_allowed": 1},
+        "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "gate_fixes": True, "rejections_allowed": 1, "max_attempts": 2},
+        "design": {"owner": "designer", "gates": {"acceptance": "acceptance"}, "rejections_allowed": 1},
+        "research": {"owner": "product-researcher", "gates": {}},
+        "docs": {"owner": "docs-writer", "gates": {"review": "qa"}, "gate_fixes": True, "rejections_allowed": 1},
         "plan": {"owner": "guildmaster", "gates": {}},
-        "process": {"owner": "retro", "gates": {"review": "guildmaster"}},
+        "process": {"owner": "retro", "gates": {"review": "guildmaster"}, "gate_fixes": True, "rejections_allowed": 1},
     },
 }
 
@@ -399,6 +401,17 @@ class Doc:
                 self.body, self.meta["criteria"] = body, found
 
 
+def strip_leading_h1(body: str) -> str:
+    lines = body.splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    if lines and re.match(r"^#\s+\S", lines[0]):
+        lines.pop(0)
+        while lines and not lines[0].strip():
+            lines.pop(0)
+    return "\n".join(lines).strip()
+
+
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
@@ -514,7 +527,8 @@ class Board:
 
     def gates(self, doc: Doc) -> list[str]:
         t = self.ttype(doc)
-        return [g for g in GATES if g in (t.get("gates") or {}) and g not in (t.get("skip_gates") or [])]
+        skipped = set(t.get("skip_gates") or []) | set(doc.meta.get("skip_gates") or [])
+        return [g for g in GATES if g in (t.get("gates") or {}) and g not in skipped]
 
     def role_for(self, doc: Doc) -> str:
         if doc.status in GATES:
@@ -583,6 +597,10 @@ class Board:
                 val = m[list_key]
                 if not isinstance(val, list) or not all(isinstance(x, str) and x.strip() for x in val):
                     raise BoardError(f"{where}: {list_key}: expected list of non-empty strings, got {val!r}")
+        if "skip_gates" in m:
+            sg = m["skip_gates"]
+            if not isinstance(sg, list) or not all(isinstance(x, str) and x in GATES for x in sg) or len(sg) != len(set(sg)):
+                raise BoardError(f"{where}: skip_gates: expected unique list from {', '.join(GATES)}, got {sg!r}")
         deps = m["depends_on"]
         if not isinstance(deps, list):
             raise BoardError(f"{where}: depends_on: expected list of task IDs, got {deps!r}")
@@ -660,7 +678,8 @@ class Board:
         self.validate_task(doc, existing=existing)
         doc.write()
 
-    def move(self, task_id: str, allowed: set[str], verb: str, author: str, text: str, target) -> Doc:
+    def move(self, task_id: str, allowed: set[str], verb: str, author: str, text: str, target,
+             check: list[str] | None = None, auto_start: bool = False) -> Doc:
         if not text.strip():
             raise BoardError(f"{verb} needs a message (-m) for the next reader")
         with self.lock():
@@ -668,19 +687,54 @@ class Board:
             doc = next((d for d in all_docs if d.id.upper() == task_id.upper()), None)
             if doc is None:
                 raise BoardError(f"no task {task_id}")
+            if auto_start and doc.status == "ready":
+                by_id = {t.id: t for t in all_docs}
+                if not self.runnable(doc, by_id):
+                    waiting = ", ".join(d for d in doc.meta.get("depends_on") or [] if by_id.get(d) is None or by_id[d].status != "done")
+                    raise BoardError(f"cannot {verb} {doc.id}: waiting on {waiting}")
+                doc.meta["status"] = "in_progress"
+                doc.log(author, "ready -> in_progress", "")
             if doc.status not in allowed:
                 raise BoardError(f"cannot {verb} {doc.id}: it is {doc.status}, expected one of {', '.join(sorted(allowed))}")
+            if check:
+                self.apply_checks(doc, check)
             before = doc.status
             doc.meta["status"] = target(doc)
             doc.log(author, f"{before} -> {doc.status}", text)
             self.save_task(doc, existing=all_docs)
         return doc
 
+    @staticmethod
+    def apply_checks(doc: Doc, numbers: list[str], done: bool = True, strict_empty: bool = False) -> list[dict]:
+        doc.adopt_criteria()
+        criteria = doc.meta.get("criteria") or []
+        if not criteria:
+            if not strict_empty and numbers == ["all"]:
+                return []
+            raise BoardError(f"{doc.id} has no acceptance criteria")
+        if numbers == ["all"]:
+            chosen = list(range(len(criteria)))
+        elif all(n.isdecimal() and 1 <= int(n) <= len(criteria) for n in numbers):
+            chosen = [int(n) - 1 for n in numbers]
+        else:
+            raise BoardError(f"{doc.id} has criteria 1 to {len(criteria)}; give their numbers, or `all`")
+        for i in chosen:
+            criteria[i]["done"] = done
+        return criteria
+
+    def can_skip_review(self, doc: Doc) -> bool:
+        if "review" not in self.gates(doc):
+            return False
+        moves = re.findall(r"^### \d{4}-[^\n]*\[(\w+)\s*->\s*(\w+)\]\s*$", doc.comments, flags=re.M)
+        if moves and moves[-1] == ("ready", "in_progress"):
+            moves = moves[:-1]
+        return bool(moves) and moves[-1] == ("review", "ready")
+
     def require_checked(self, doc: Doc, target: str) -> str:
         left = [f"  {i}. {c['text']}" for i, c in enumerate(doc.criteria, 1) if not c["done"]]
         if target == "done" and left:
             raise BoardError(f"{doc.id} cannot be done with unchecked criteria:\n" + "\n".join(left) +
-                             f"\nCheck each one you verified with `ft check {doc.id} <numbers>`; "
+                             f"\nPass `--check all` (or `ft check {doc.id} <numbers>`); "
                              "if one is not met, reject or block instead.")
         return target
 
@@ -832,10 +886,12 @@ def cmd_new(board: Board, args) -> None:
             meta["spec_refs"] = spec_refs
         if touches_list := as_list(args.touches):
             meta["touches"] = touches_list
+        if skip_list := as_list(getattr(args, "skip_gates", None)):
+            meta["skip_gates"] = skip_list
         meta["attempts"] = 0
         meta["created_by"] = args.author
         meta["created"] = now()
-        doc = Doc(path, meta, message(args).strip(), "")
+        doc = Doc(path, meta, strip_leading_h1(message(args).strip()), "")
         doc.adopt_criteria()
         board.save_task(doc, existing=[*all_docs, doc])
     print(f"{task_id}  {path.relative_to(board.root)}")
@@ -862,12 +918,23 @@ def cmd_start(board: Board, args) -> None:
 
 def cmd_outcome(board: Board, args) -> None:
     verb, text = args.cmd, message(args)
+    checks = as_list(getattr(args, "check", None))
     if verb == "submit":
-        doc = board.move(args.id, {"in_progress"}, verb, args.author, text,
-                         lambda d: board.require_checked(d, board.after(d)))
+        skip = bool(getattr(args, "no_rereview", False))
+        note = "\n\nSubmitted without re-review: the fixes are trivial." if skip else ""
+
+        def submit_target(d: Doc) -> str:
+            if skip:
+                if not board.can_skip_review(d):
+                    raise BoardError(f"{d.id} needs a review: --no-rereview is only for fixing what a review just rejected")
+                return board.require_checked(d, next((g for g in board.gates(d) if g != "review"), "done"))
+            return board.require_checked(d, board.after(d))
+
+        doc = board.move(args.id, {"in_progress"}, verb, args.author, text + note, submit_target,
+                         check=checks, auto_start=True)
     elif verb == "pass":
         doc = board.move(args.id, set(GATES), verb, args.author, text,
-                         lambda d: board.require_checked(d, board.after(d)))
+                         lambda d: board.require_checked(d, board.after(d)), check=checks)
     elif verb == "reject":
         doc = board.move(args.id, set(GATES), verb, args.author, text, board.reject_target)
     elif verb == "block":
@@ -898,19 +965,8 @@ def cmd_check(board: Board, args) -> None:
         all_docs = board.all()
         doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
         if doc is None:
-            raise BoardError(f"no task {args.id}")
-        doc.adopt_criteria()
-        criteria = doc.meta.get("criteria") or []
-        if not criteria:
-            raise BoardError(f"{doc.id} has no acceptance criteria")
-        if args.numbers == ["all"]:
-            chosen = range(len(criteria))
-        elif all(n.isdecimal() and 1 <= int(n) <= len(criteria) for n in args.numbers):
-            chosen = [int(n) - 1 for n in args.numbers]
-        else:
-            raise BoardError(f"{doc.id} has criteria 1 to {len(criteria)}; give their numbers, or `all`")
-        for i in chosen:
-            criteria[i]["done"] = args.cmd == "check"
+            raise BoardError(f"no task {task_id}" if (task_id := args.id) else "no task")
+        criteria = board.apply_checks(doc, args.numbers, done=args.cmd == "check", strict_empty=True)
         board.save_task(doc, existing=all_docs)
     print(f"{doc.id} " + " ".join("☑" if c["done"] else "☐" for c in criteria))
 
@@ -1107,6 +1163,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--depends-on")
     s.add_argument("--spec-refs")
     s.add_argument("--touches")
+    s.add_argument("--skip-gates")
     s.add_argument("--milestone", type=int)
     s.add_argument("--tags")
     s.add_argument("-m")
@@ -1115,6 +1172,10 @@ def parser() -> argparse.ArgumentParser:
         s = sub.add_parser(verb)
         s.add_argument("id")
         s.add_argument("-m", required=True)
+        if verb in ("submit", "pass"):
+            s.add_argument("--check", help="criterion numbers (e.g. 1,3 or all) to check atomically before moving")
+        if verb == "submit":
+            s.add_argument("--no-rereview", action="store_true", help="skip re-review when fixing trivial review nits")
         if verb == "unblock":
             s.add_argument("--to", choices=["ready", *GATES])
     for verb in ("check", "uncheck"):

@@ -108,12 +108,25 @@
       "default": []
     },
     "touches": {
-      "description": "Repo-relative files or directories the owner may write to. The owner blocks rather than writes outside it. A scheduler may refuse to run two tasks at once when their lists overlap (same path, or one is the parent of the other). An empty list means 'could be anything' and the task runs alone. \"*\" matches everything.",
+      "description": "Repo-relative files or directories the task is expected to write to. Small integration wiring outside touches should be noted in the submit comment rather than self-blocking. When limits.allow_overlapping_touches is false, a scheduler also refuses to run overlapping tasks together (and an empty list runs alone).",
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
       },
+      "default": []
+    },
+    "skip_gates": {
+      "description": "Gates dropped on this individual task in addition to any skip_gates on its ticket_type.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "review",
+          "qa",
+          "acceptance"
+        ]
+      },
+      "uniqueItems": true,
       "default": []
     },
     "criteria": {

@@ -212,8 +212,11 @@
     for (const key of ["created", "updated"]) {
       if (key in meta && !TS.test(String(meta[key]))) problems.push(`\`${key}\` should be a quoted UTC timestamp like '2026-12-03T19:49:58Z'.`);
     }
-    for (const key of ["depends_on", "spec_refs", "touches", "tags"]) {
-      if (key in meta && !Array.isArray(meta[key])) problems.push(`\`${key}\` must be a list${typeof meta[key] === "string" && meta[key].includes(",") ? " (one path per line, not a comma-separated string)" : ""}.`);
+    for (const key of ["depends_on", "spec_refs", "touches", "tags", "skip_gates"]) {
+      if (key in meta && !Array.isArray(meta[key])) problems.push(`\`${key}\` must be a list${typeof meta[key] === "string" && meta[key].includes(",") ? " (one item per line, not a comma-separated string)" : ""}.`);
+    }
+    if (Array.isArray(meta.skip_gates) && meta.skip_gates.some((g) => !["review", "qa", "acceptance"].includes(g))) {
+      problems.push("`skip_gates` entries must be review, qa or acceptance.");
     }
     if (Array.isArray(meta.depends_on) && id && meta.depends_on.includes(id)) problems.push("A task cannot depend on itself.");
     const criteria = Array.isArray(meta.criteria) ? meta.criteria : [];

@@ -87,7 +87,7 @@ def test_default_project_lifecycle_and_validation(tmp_path: Path):
         "## Acceptance criteria\n- [ ] Saves notes to SQLite\n- [ ] Survives restart\n"
     )
     assert run_ft(
-        tmp_path, "new", "engineering", "Store notes", "--type", "code", "--milestone", "1",
+        tmp_path, "new", "engineering", "Store notes", "--type", "feature", "--milestone", "1",
         "--touches", "src/storage", "-m", desc,
     ) == 0
     task_file = tmp_path / "tasks" / "default" / "engineering" / "0001-store-notes.md"
@@ -236,7 +236,7 @@ def test_empty_gates_means_zero_gates_in_cli_and_validator(tmp_path: Path):
     guild_yaml = tmp_path / "guild.yaml"
     raw_cfg = guild_yaml.read_text(encoding="utf-8")
     guild_yaml.write_text(
-        re.sub(r"gates:\n\s+review: code-reviewer\n\s+acceptance: acceptance", "gates: {}", raw_cfg),
+        re.sub(r"gates:\n\s+review: code-reviewer(?:\n\s+acceptance: acceptance)?", "gates: {}", raw_cfg),
         encoding="utf-8",
     )
 
@@ -522,7 +522,7 @@ def test_enforce_status_transitions_config(tmp_path: Path):
     cfg_file = tmp_path / "tasks" / "config.yaml"
     assert "enforce_status_transitions: true" in cfg_file.read_text(encoding="utf-8")
 
-    assert run_ft(tmp_path, "new", "engineering", "Ship widget", "-m", "## Description\nShip it.") == 0
+    assert run_ft(tmp_path, "new", "engineering", "Ship widget", "--type", "feature", "-m", "## Description\nShip it.") == 0
     assert run_ft(tmp_path, "start", "ENG-0001") == 0
     assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "Ready for review") == 0
 
@@ -543,3 +543,40 @@ def test_enforce_status_transitions_config(tmp_path: Path):
     cfg_file.write_text("enforce_status_transitions: not-a-bool\n", encoding="utf-8")
     errors_bad_cfg, _, _ = validate_board(tmp_path)
     assert any("enforce_status_transitions" in e and "boolean" in e for e in errors_bad_cfg)
+
+
+def test_code_vs_feature_and_per_task_skip_gates(tmp_path: Path):
+    assert run_ft(tmp_path, "init", "--name", "Acme") == 0
+    assert Board(tmp_path).cfg["limits"]["allow_overlapping_touches"] is True
+
+    # Routine `code` tasks pass review only (no extra acceptance turn).
+    assert run_ft(tmp_path, "new", "engineering", "Internal helper", "--type", "code", "-m", "desc") == 0
+    assert run_ft(tmp_path, "start", "ENG-0001") == 0
+    assert run_ft(tmp_path, "submit", "ENG-0001", "-m", "done") == 0
+    assert Board(tmp_path).get("ENG-0001").status == "review"
+    assert run_ft(tmp_path, "pass", "ENG-0001", "-m", "ok", author="code-reviewer") == 0
+    assert Board(tmp_path).get("ENG-0001").status == "done"
+
+    # A `feature` task with `--skip-gates acceptance` also skips acceptance cleanly across CLI, standalone, and validator.
+    assert run_standalone_ft(
+        tmp_path, "new", "engineering", "Low-risk slice", "--type", "feature",
+        "--skip-gates", "acceptance", "-m", "desc",
+    ) == 0
+    assert run_standalone_ft(tmp_path, "start", "ENG-0002") == 0
+    assert run_standalone_ft(tmp_path, "submit", "ENG-0002", "-m", "done") == 0
+    assert run_standalone_ft(tmp_path, "pass", "ENG-0002", "-m", "ok", author="code-reviewer") == 0
+    assert Board(tmp_path).get("ENG-0002").status == "done"
+
+    # Leading `# Title` on `ft new`, auto-claim on `ft submit` from `ready`, atomic `--check all`, and `--no-rereview`.
+    body_h1 = "# Redundant H1\n\n## Description\nFast flow.\n\n## Acceptance criteria\n- [ ] One\n- [ ] Two\n"
+    assert run_ft(tmp_path, "new", "engineering", "Atomic flow", "--type", "feature", "-m", body_h1) == 0
+    # Submit straight from `ready` with `--check 1` -> auto-logs `[ready -> in_progress]` + `[in_progress -> review]`
+    assert run_ft(tmp_path, "submit", "ENG-0003", "--check", "1", "-m", "initial") == 0
+    assert Board(tmp_path).get("ENG-0003").status == "review"
+    assert run_ft(tmp_path, "reject", "ENG-0003", "-m", "typo in label", author="code-reviewer") == 0
+    # Fix trivial typo with `--no-rereview --check all` straight from `ready` -> skips review to `acceptance`
+    assert run_standalone_ft(tmp_path, "submit", "ENG-0003", "--no-rereview", "--check", "all", "-m", "fixed typo") == 0
+    assert Board(tmp_path).get("ENG-0003").status == "acceptance"
+    assert run_ft(tmp_path, "pass", "ENG-0003", "--check", "all", "-m", "accepted", author="acceptance") == 0
+    assert Board(tmp_path).get("ENG-0003").status == "done"
+    assert validate_board(tmp_path)[0] == []

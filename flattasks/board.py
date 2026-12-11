@@ -30,7 +30,7 @@ BASE_OPTIONS = {
         "max_attempts": 3,
         "max_parallel": 3,
         "max_per_role": 2,
-        "allow_overlapping_touches": False,
+        "allow_overlapping_touches": True,
     },
 }
 
@@ -49,15 +49,22 @@ DEFAULTS = {
     "ticket_types": {
         "code": {
             "owner": "engineer",
-            "gates": {"review": "code-reviewer", "acceptance": "acceptance"},
+            "gates": {"review": "code-reviewer"},
+            "gate_fixes": True,
             "rejections_allowed": 1,
         },
-        "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "max_attempts": 2},
-        "design": {"owner": "designer", "gates": {"acceptance": "acceptance"}},
-        "research": {"owner": "product-researcher", "gates": {"review": "guildmaster"}},
-        "docs": {"owner": "docs-writer", "gates": {"review": "qa"}},
+        "feature": {
+            "owner": "engineer",
+            "gates": {"review": "code-reviewer", "acceptance": "acceptance"},
+            "gate_fixes": True,
+            "rejections_allowed": 1,
+        },
+        "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "gate_fixes": True, "rejections_allowed": 1, "max_attempts": 2},
+        "design": {"owner": "designer", "gates": {"acceptance": "acceptance"}, "rejections_allowed": 1},
+        "research": {"owner": "product-researcher", "gates": {}},
+        "docs": {"owner": "docs-writer", "gates": {"review": "qa"}, "gate_fixes": True, "rejections_allowed": 1},
         "plan": {"owner": "guildmaster", "gates": {}},
-        "process": {"owner": "retro", "gates": {"review": "guildmaster"}},
+        "process": {"owner": "retro", "gates": {"review": "guildmaster"}, "gate_fixes": True, "rejections_allowed": 1},
     },
 }
 
@@ -329,6 +336,18 @@ def render_front_matter(meta: dict, raw_front: str | None, orig_meta: dict | Non
     return fresh
 
 
+def strip_leading_h1(body: str) -> str:
+    """Strip a redundant leading `# ...` H1 heading on task creation (title lives in front matter)."""
+    lines = body.splitlines()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    if lines and re.match(r"^#\s+\S", lines[0]):
+        lines.pop(0)
+        while lines and not lines[0].strip():
+            lines.pop(0)
+    return "\n".join(lines).strip()
+
+
 def split_criteria(body: str) -> tuple[str, list[dict]]:
     """Extract a checklist under '## Acceptance criteria' from a markdown body."""
     lines = body.split("\n")
@@ -379,9 +398,13 @@ class Doc:
         if not isinstance(meta, dict):
             raise BoardError(f"{path}: front matter must be a YAML mapping")
         rest = text[end + 5:]
-        if MARK not in rest:
+        if MARK in rest:
+            body, _, comments = rest.partition(MARK)
+        elif "todo" in path.parts:
+            # Older pre-FlatTasks `todo/` files may have `## Comments` without `---`, or no comments footer yet.
+            body, _, comments = rest.partition("\n## Comments\n")
+        else:
             raise BoardError(f"{path}: missing the '---' + '## Comments' marker")
-        body, _, comments = rest.partition(MARK)
         return cls(path, meta, body.strip(), comments.strip(), raw_front=raw_front, orig_meta=copy.deepcopy(meta))
 
     @classmethod
@@ -540,7 +563,8 @@ class Board:
 
     def gates(self, doc: Doc) -> list[str]:
         t = self.ttype(doc)
-        return [g for g in GATES if g in (t.get("gates") or {}) and g not in (t.get("skip_gates") or [])]
+        skipped = set(t.get("skip_gates") or []) | set(doc.meta.get("skip_gates") or [])
+        return [g for g in GATES if g in (t.get("gates") or {}) and g not in skipped]
 
     def role_for(self, doc: Doc) -> str:
         if doc.status in GATES:
@@ -581,7 +605,8 @@ class Board:
         validate_decision_doc(self, doc, known_task_ids=known_task_ids)
         doc.write()
 
-    def move(self, task_id: str, allowed: set[str], verb: str, author: str, text: str, target) -> Doc:
+    def move(self, task_id: str, allowed: set[str], verb: str, author: str, text: str, target,
+             check: list[str] | None = None, auto_start: bool = False) -> Doc:
         if not text.strip():
             raise BoardError(f"{verb} needs a message (-m) for the next reader")
         with self.lock():
@@ -589,20 +614,55 @@ class Board:
             doc = next((d for d in all_docs if d.id.upper() == task_id.upper()), None)
             if doc is None:
                 raise BoardError(f"no task {task_id}")
+            if auto_start and doc.status == "ready":
+                by_id = {t.id: t for t in all_docs}
+                if not self.runnable(doc, by_id):
+                    waiting = ", ".join(d for d in doc.meta.get("depends_on") or [] if by_id.get(d) is None or by_id[d].status != "done")
+                    raise BoardError(f"cannot {verb} {doc.id}: waiting on {waiting}")
+                doc.meta["status"] = "in_progress"
+                doc.log(author, "ready -> in_progress", "")
             if doc.status not in allowed:
                 raise BoardError(f"cannot {verb} {doc.id}: it is {doc.status}, expected one of {', '.join(sorted(allowed))}")
+            if check:
+                self.apply_checks(doc, check)
             before = doc.status
             doc.meta["status"] = target(doc)
             doc.log(author, f"{before} -> {doc.status}", text)
             self.save_task(doc, existing=all_docs)
         return doc
 
+    @staticmethod
+    def apply_checks(doc: Doc, numbers: list[str], done: bool = True, strict_empty: bool = False) -> list[dict]:
+        doc.adopt_criteria()
+        criteria = doc.meta.get("criteria") or []
+        if not criteria:
+            if not strict_empty and numbers == ["all"]:
+                return []
+            raise BoardError(f"{doc.id} has no acceptance criteria")
+        if numbers == ["all"]:
+            chosen = list(range(len(criteria)))
+        elif all(n.isdecimal() and 1 <= int(n) <= len(criteria) for n in numbers):
+            chosen = [int(n) - 1 for n in numbers]
+        else:
+            raise BoardError(f"{doc.id} has criteria 1 to {len(criteria)}; give their numbers, or `all`")
+        for i in chosen:
+            criteria[i]["done"] = done
+        return criteria
+
+    def can_skip_review(self, doc: Doc) -> bool:
+        if "review" not in self.gates(doc):
+            return False
+        moves = re.findall(r"^### \d{4}-[^\n]*\[(\w+)\s*->\s*(\w+)\]\s*$", doc.comments, flags=re.M)
+        if moves and moves[-1] == ("ready", "in_progress"):
+            moves = moves[:-1]
+        return bool(moves) and moves[-1] == ("review", "ready")
+
     def require_checked(self, doc: Doc, target: str) -> str:
         left = [f"  {i}. {c['text']}" for i, c in enumerate(doc.criteria, 1) if not c["done"]]
         if target == "done" and left:
             raise BoardError(
                 f"{doc.id} cannot be done with unchecked criteria:\n" + "\n".join(left)
-                + f"\nCheck each one you verified with `ft check {doc.id} <numbers>`; "
+                + f"\nPass `--check all` (or `ft check {doc.id} <numbers>`); "
                 "if one is not met, reject or block instead."
             )
         return target

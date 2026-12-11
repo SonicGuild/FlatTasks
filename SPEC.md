@@ -247,8 +247,8 @@ step. This is what keeps many independent writers consistent.
 |---|---|---|---|
 | `create` | (new) | `backlog` or `ready` | Allocates the number; `attempts: 0`; omits empty optional lists |
 | `start` | `ready` | `in_progress` | Claims the task and appends `[ready -> in_progress]` (optional note) |
-| `submit` | `in_progress` | first gate, else `done` | Coordinator MAY first run `checks` (5.1) |
-| `pass` | a gate | next gate, else `done` | |
+| `submit` | `in_progress` (or `ready` if runnable: auto-claims) | first gate, else `done` (`--no-rereview` skips `review` after a rejection; `--check` ticks criteria atomically) | Coordinator MAY first run `checks` (5.1) |
+| `pass` | a gate | next gate, else `done` (`--check` ticks criteria atomically) | |
 | `reject` | a gate | `ready` | `rejections += 1`, `attempts += 1`; `blocked` once `rejections > rejections_allowed` or `attempts >= max_attempts` |
 | `block` | `ready`, `in_progress`, a gate | `blocked` | Stops any agent working on it |
 | `unblock` | `blocked`, `needs_human`, `backlog` | `ready` (or straight back to a gate it already reached, if nothing changed since) | `attempts = rejections = 0`; clears `blocked_on` |
@@ -263,7 +263,7 @@ Every move into `done` MUST fail while any criterion is unchecked.
 **Human edits (`ft edit ID`).** While a task is `backlog` or `ready`, a person MAY run
 `ft edit <ID>` to edit it in `$VISUAL` / `$EDITOR`. Editable parts are the plan fields (`title`,
 `type`, `owner`, `priority`, `complexity`, `tags`, `milestone`, `depends_on`, `spec_refs`,
-`touches`, `criteria`) and the Markdown body (`## Description` and other `##` sections). Identity
+`touches`, `skip_gates`, `criteria`) and the Markdown body (`## Description` and other `##` sections). Identity
 fields (`id`, `team`, `created`, `created_by`), state fields (`status`, `attempts`, `rejections`,
 `checks`, `branch`, `blocked_on`, `updated`), and existing `## Comments` entries MUST NOT be
 altered by `edit`. Under `tasks/.lock`, the writer re-reads the file and refuses to overwrite if
@@ -400,7 +400,7 @@ Both the CLI and validator load configuration with one shared rule:
    overrides `--defaults` (when supplied) and built-in option defaults.
 2. **What omission inherits:** omitting `enforce_status_transitions` inherits `true`; omitting
    `limits` keys inherits `max_attempts: 3`, `max_parallel: 3`, `max_per_role: 2`, and
-   `allow_overlapping_touches: false`. Omitting a key when overriding an earlier config layer
+   `allow_overlapping_touches: true`. Omitting a key when overriding an earlier config layer
    inherits that layer's value.
 3. **Empty mappings (`{}`):** an explicitly empty mapping `{}` ALWAYS means zero entries—never
    inherit. In particular, `gates: {}` on a ticket type means **zero gates** (`submit` moves

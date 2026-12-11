@@ -194,7 +194,8 @@ def validate_task_doc(board: Board, doc: Doc, existing: list[Doc] | None = None)
             if ttype_name not in types_cfg:
                 raise BoardError(f"{where}: type: unknown type {ttype_name!r}; expected one of: {', '.join(types_cfg)}")
             if "status" not in bad_fields and probe_meta.get("status") in GATES:
-                type_gates = [g for g in GATES if g in (types_cfg[ttype_name].get("gates") or {}) and g not in (types_cfg[ttype_name].get("skip_gates") or [])]
+                skipped = set(types_cfg[ttype_name].get("skip_gates") or []) | set(probe_meta.get("skip_gates") or [])
+                type_gates = [g for g in GATES if g in (types_cfg[ttype_name].get("gates") or {}) and g not in skipped]
                 if probe_meta["status"] not in type_gates:
                     raise BoardError(
                         f"{where}: status: {probe_meta['status']!r} is not a gate of type {ttype_name!r} "
@@ -531,7 +532,9 @@ def validate_board(root: Path, defaults: Path | None = None) -> tuple[list[str],
                         fail(path, f"type: {ttype_name!r} is not in board config ticket_types")
                     elif "status" not in bad_fields and meta.get("status") in GATES:
                         raw_gates = ttype_cfg.get("gates") if isinstance(ttype_cfg.get("gates"), dict) else {}
-                        raw_skip = ttype_cfg.get("skip_gates") if isinstance(ttype_cfg.get("skip_gates"), list) else []
+                        raw_skip = list(ttype_cfg.get("skip_gates") if isinstance(ttype_cfg.get("skip_gates"), list) else [])
+                        if "skip_gates" not in bad_fields and isinstance(meta.get("skip_gates"), list):
+                            raw_skip += meta["skip_gates"]
                         active_gates = [g for g in GATES if g in raw_gates and g not in raw_skip]
                         if meta["status"] not in active_gates:
                             fail(path, f"status: {meta['status']} is not a gate of type {ttype_name}")

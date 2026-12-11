@@ -20,45 +20,18 @@ Change the board only through a tool that applies outcomes under the lock. **Nev
 `status`, `attempts`, `rejections`, `checks`, `branch` or `blocked_on` by hand, and never
 rewrite or delete a comment.**
 
-- Use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`). If `ft` is not
-  installed, run the bundled `scripts/ft.py`:
-
-  ```sh
-  ft list                                              # installed CLI
-  uv run path/to/skills/flattasks/scripts/ft.py list   # bundled single-file fallback
-  ```
-
-  Pass your identity on every write with `--as "<role> (<runner>/<model>)"`, for example
-  `--as "engineer (claude/claude-sonnet-5-5)"`, or set `FT_AUTHOR` once.
-
-Reading is fine with plain tools: `cat` a task, `grep` the board.
+- Use `ft` (`uv tool install flat-tasks` or `pip install flat-tasks`), or the bundled fallback
+`uv run path/to/skills/flattasks/scripts/ft.py <cmd>`. Pass `--as "<role> (<runner>/<model>)"`
+on writes, or set `FT_AUTHOR` once. Reading is fine with `cat` or `grep`.
 
 ## Reading a task
 
-```text
----
-front matter: id, title, team, type, status, owner, priority, complexity, milestone,
-depends_on, spec_refs, touches, criteria, attempts, ...
----
+Read the whole file before starting—especially `## Comments` (earlier attempts, rejections, failed
+check output, notes) and everything in `spec_refs`.
 
-## Description
-...
-
----
-
-## Comments
-
-### 2026-12-09T18:30:05Z - engineer (claude/claude-sonnet-5-5) [in_progress -> review]
-
-...
-```
-
-Before you start, read the **whole** file, the comments especially: earlier attempts,
-rejections (numbered defects to fix), failed check output, and notes left for you. Then read
-everything in `spec_refs`.
-
-- `touches` is your edit scope. Do not write outside it. If the work truly needs another path,
-  `block` and name the path; don't widen it yourself.
+- `touches` is the expected write scope. Stay focused on it; if a small integration edit outside
+  `touches` is needed to wire the work in, make it and note the file in your submit comment. Block
+  only when another subsystem needs substantial changes.
 - `criteria` is the definition of done. The task cannot reach `done` with any unchecked.
 - `depends_on` tasks must be `done` before you start.
 
@@ -77,8 +50,8 @@ You never choose a status. You report an outcome and the board moves the task:
 | Owner, starting | `ft start ID` | `ready -> in_progress` (logged in `## Comments`). Fails if someone else got there first: pick another |
 | Owner, part way | `ft comment ID -m "..."` | A note for whoever continues; no move |
 | Owner, verified a criterion | `ft check ID 1 3` (or `all`) | Ticks criteria, numbered from 1 |
-| Owner, finished | `ft submit ID -m "..."` | To the first gate, or to `done` |
-| Gate, satisfied | `ft pass ID -m "..."` | To the next gate, or to `done` |
+| Owner, finished | `ft submit ID --check all -m "..."` | Ticks criteria and moves to first gate or `done` (`--no-rereview` skips review after trivial fixes) |
+| Gate, satisfied | `ft pass ID --check all -m "..."` | Ticks criteria and moves to next gate or `done` |
 | Gate, not satisfied | `ft reject ID -m "..."` | Back to the owner, one strike |
 | Anyone, stuck | `ft block ID -m "..."` | To the planner |
 | Planner | `ft unblock ID -m "..."` | Back to `ready`, strikes reset |
@@ -132,15 +105,14 @@ What to build and why, in the project's own terms. Name the files or services in
 EOF
 ```
 
-A good task is one agent session of work, names the requirement it serves, and says how to tell
-it is done. Every project folder (`tasks/default/`, `tasks/web/`, ...) has a `project.yaml` and
-`milestones.yaml`—read `project.yaml` first. Omitting `<project>/` in `ft new engineering "..."`
-files into `tasks/default/engineering/` (short ids like `ENG-0001`); passing `<project>/<team>`
-(for example `ft new web/engineering "..."`) files into that project with its prefix
-(`WEB-ENG-0001`). `--touches` should cover the whole change and be as narrow as
-is honest: tasks whose paths overlap don't run at the same time, and a task with no `touches`
-runs alone. `--depends-on` only real prerequisites, never mere file overlap. Use `--status backlog`
-for work that should wait. Give follow-ups the same `--milestone` as the task that raised them.
+Deliver coherent, self-contained outcomes (`--type feature` for milestone-completing vertical
+candidates, `--type code` for independent prerequisites or fixes), name the requirement served,
+and state verifiable criteria. Pass `--skip-gates acceptance` (or `ft set ID skip_gates='[acceptance]'`)
+to drop a gate on an individual low-risk task. Read `<project>/project.yaml` and `milestones.yaml`
+first; omitting `<project>/` files into `tasks/default/<team>/` (`ENG-0001`), while `<project>/<team>`
+uses that project's prefix (`WEB-ENG-0001`). `--touches` should cover the expected change and wiring.
+`--depends-on` lists only real prerequisites, never mere file overlap. Use `--status backlog` for
+work that should wait, and give follow-ups the parent task's `--milestone`.
 
 ## Asking a person
 

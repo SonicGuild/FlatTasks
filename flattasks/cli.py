@@ -25,6 +25,7 @@ from .board import (
     load_yaml,
     now,
     slugify,
+    strip_leading_h1,
 )
 
 EDITABLE_PLAN_FIELDS = (
@@ -38,6 +39,7 @@ EDITABLE_PLAN_FIELDS = (
     "depends_on",
     "spec_refs",
     "touches",
+    "skip_gates",
     "criteria",
 )
 
@@ -59,17 +61,17 @@ Working (the owner)
   ft start ID [-m TEXT]                             claim a ready task ([ready -> in_progress])
   ft comment ID -m TEXT                             add a note
   ft check ID 1 3 | all      ft uncheck ID 2        tick acceptance criteria
-  ft submit ID -m TEXT                              finished: to the first gate, or done
+  ft submit ID [--check 1,3|all] [--no-rereview] -m TEXT  finished: to the first gate, or done
   ft block ID -m TEXT                               stuck: to the planner
 
 Gates (reviewers)
-  ft pass ID -m TEXT                                to the next gate, or done
+  ft pass ID [--check 1,3|all] -m TEXT              to the next gate, or done
   ft reject ID -m TEXT                              back to the owner, one strike
 
 Planning & human edits
   ft new [PROJECT/]TEAM TITLE [--type T] [--priority N] [--complexity C] [--owner ROLE]
          [--status backlog|ready] [--depends-on IDS] [--spec-refs REFS] [--touches PATHS]
-         [--milestone N] [--tags TAGS] -m TEXT      (lists are comma-separated)
+         [--skip-gates GATES] [--milestone N] [--tags TAGS] -m TEXT  (lists are comma-separated)
   ft edit ID [--editor CMD] [-m TEXT]               edit plan fields & body in $EDITOR (backlog/ready only)
   ft set ID key=value ...                           plan fields only; values are YAML
   ft unblock ID [--to GATE] -m TEXT
@@ -188,13 +190,14 @@ def cmd_init(board: Board, args) -> None:
                 "docs": {"prefix": "DOCS"},
             },
             "ticket_types": {
-                "code": {"owner": "engineer", "gates": {"review": "code-reviewer", "acceptance": "acceptance"}, "rejections_allowed": 1},
-                "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "max_attempts": 2},
-                "docs": {"owner": "docs-writer", "gates": {"review": "qa"}},
+                "code": {"owner": "engineer", "gates": {"review": "code-reviewer"}, "gate_fixes": True, "rejections_allowed": 1},
+                "feature": {"owner": "engineer", "gates": {"review": "code-reviewer", "acceptance": "acceptance"}, "gate_fixes": True, "rejections_allowed": 1},
+                "spec": {"owner": "spec-writer", "gates": {"review": "spec-reviewer"}, "gate_fixes": True, "rejections_allowed": 1, "max_attempts": 2},
+                "docs": {"owner": "docs-writer", "gates": {"review": "qa"}, "gate_fixes": True, "rejections_allowed": 1},
                 "plan": {"owner": "guildmaster", "gates": {}},
             },
             "roles": {r: {} for r in ("guildmaster", "spec-writer", "spec-reviewer", "engineer", "code-reviewer", "acceptance", "qa", "docs-writer")},
-            "limits": {"max_attempts": 3, "max_parallel": 3, "max_per_role": 2, "allow_overlapping_touches": False},
+            "limits": {"max_attempts": 3, "max_parallel": 3, "max_per_role": 2, "allow_overlapping_touches": True},
         }
         cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
@@ -326,11 +329,13 @@ def cmd_new(board: Board, args) -> None:
             meta["spec_refs"] = spec_refs
         if touches_list := as_list(args.touches):
             meta["touches"] = touches_list
+        if skip_list := as_list(getattr(args, "skip_gates", None)):
+            meta["skip_gates"] = skip_list
         meta["attempts"] = 0
         meta["created_by"] = args.author
         meta["created"] = now()
 
-        doc = Doc(path, meta, message(args).strip(), "")
+        doc = Doc(path, meta, strip_leading_h1(message(args).strip()), "")
         doc.adopt_criteria()
         board.save_task(doc, existing=[*all_docs, doc])
     print(f"{task_id}  {path.relative_to(board.root)}")
@@ -358,10 +363,23 @@ def cmd_start(board: Board, args) -> None:
 
 def cmd_outcome(board: Board, args) -> None:
     verb, text = args.cmd, message(args)
+    checks = as_list(getattr(args, "check", None))
     if verb == "submit":
-        doc = board.move(args.id, {"in_progress"}, verb, args.author, text, lambda d: board.require_checked(d, board.after(d)))
+        skip = bool(getattr(args, "no_rereview", False))
+        note = "\n\nSubmitted without re-review: the fixes are trivial." if skip else ""
+
+        def submit_target(d: Doc) -> str:
+            if skip:
+                if not board.can_skip_review(d):
+                    raise BoardError(f"{d.id} needs a review: --no-rereview is only for fixing what a review just rejected")
+                return board.require_checked(d, next((g for g in board.gates(d) if g != "review"), "done"))
+            return board.require_checked(d, board.after(d))
+
+        doc = board.move(args.id, {"in_progress"}, verb, args.author, text + note, submit_target,
+                         check=checks, auto_start=True)
     elif verb == "pass":
-        doc = board.move(args.id, set(GATES), verb, args.author, text, lambda d: board.require_checked(d, board.after(d)))
+        doc = board.move(args.id, set(GATES), verb, args.author, text,
+                         lambda d: board.require_checked(d, board.after(d)), check=checks)
     elif verb == "reject":
         doc = board.move(args.id, set(GATES), verb, args.author, text, board.reject_target)
     elif verb == "block":
@@ -392,18 +410,7 @@ def cmd_check(board: Board, args) -> None:
         doc = next((d for d in all_docs if d.id.upper() == args.id.upper()), None)
         if doc is None:
             raise BoardError(f"no task {args.id}")
-        doc.adopt_criteria()
-        criteria = doc.meta.get("criteria") or []
-        if not criteria:
-            raise BoardError(f"{doc.id} has no acceptance criteria")
-        if args.numbers == ["all"]:
-            chosen = range(len(criteria))
-        elif all(n.isdecimal() and 1 <= int(n) <= len(criteria) for n in args.numbers):
-            chosen = [int(n) - 1 for n in args.numbers]
-        else:
-            raise BoardError(f"{doc.id} has criteria 1 to {len(criteria)}; give their numbers, or `all`")
-        for i in chosen:
-            criteria[i]["done"] = args.cmd == "check"
+        criteria = board.apply_checks(doc, args.numbers, done=args.cmd == "check", strict_empty=True)
         board.save_task(doc, existing=all_docs)
     print(f"{doc.id} " + " ".join("☑" if c["done"] else "☐" for c in criteria))
 
@@ -620,6 +627,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--depends-on")
     s.add_argument("--spec-refs")
     s.add_argument("--touches")
+    s.add_argument("--skip-gates")
     s.add_argument("--milestone", type=int)
     s.add_argument("--tags")
     s.add_argument("-m")
@@ -628,6 +636,10 @@ def parser() -> argparse.ArgumentParser:
         s = sub.add_parser(verb)
         s.add_argument("id")
         s.add_argument("-m", required=True)
+        if verb in ("submit", "pass"):
+            s.add_argument("--check", help="criterion numbers (e.g. 1,3 or all) to check atomically before moving")
+        if verb == "submit":
+            s.add_argument("--no-rereview", action="store_true", help="skip re-review when fixing trivial review nits")
         if verb == "unblock":
             s.add_argument("--to", choices=["ready", *GATES])
     for verb in ("check", "uncheck"):

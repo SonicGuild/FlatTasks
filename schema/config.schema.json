@@ -73,9 +73,9 @@
         "max_parallel": {"type": "integer", "minimum": 1, "default": 3},
         "max_per_role": {"type": "integer", "minimum": 0, "default": 2},
         "allow_overlapping_touches": {
-          "description": "When true, touches only limits what an owner may edit; it no longer stops overlapping tasks from running together.",
+          "description": "When true (the default), independent tasks run together even when their touches paths overlap or are empty; set false to serialize overlapping touches.",
           "type": "boolean",
-          "default": false
+          "default": true
         }
       }
     }
